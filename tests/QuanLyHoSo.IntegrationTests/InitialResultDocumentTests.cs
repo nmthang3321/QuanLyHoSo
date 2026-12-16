@@ -27,14 +27,22 @@ namespace QuanLyHoSo.IntegrationTests
 
         [Fact]
         [Trait("Category", "Regression")]
-        public void Generate_ShouldFillTransferFieldsInAllThreeTemplatesAndPreserveFormatting()
+        public void Generate_ShouldFillFiveOriginalFormsAndPreserveFormatting()
         {
             using var db = new TestDatabase();
             var record = db.NewRecord("document-fields");
-            record.Note = "Nhận xét tổng hợp";
-            record.AdditionalNote = "Đề xuất xử lý";
-            var generated = InitialResultDocumentGenerator.Generate(record, "HS-DOC-456", "20/08/2026", db.RootPath, documentDetails: Details());
-            Assert.Equal(3, generated.Count);
+            record.SenderPhone = "0900000000";
+            var details = Details();
+            details.Destination = "Cơ quan thử nghiệm";
+            details.GuidanceNumber = "567";
+            details.LegalBasis = "Căn cứ chung";
+            details.OutgoingNumber = "789";
+            details.NoticeNumber = "888";
+            details.Items = Enumerable.Range(1, 3).Select(i => new GuidanceItem
+                { Content = "Vấn đề " + i, Basis = "Điều " + i, Agency = "Đơn vị " + i }).ToArray();
+            var generated = InitialResultDocumentGenerator.Generate(record, "HS-DOC-456", "20/08/2026", db.RootPath, documentDetails: details);
+            Assert.Equal(5, generated.Count);
+            Assert.Equal(InitialResultDocumentGenerator.Templates, generated.Select(x => x.FileName));
             XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
             foreach (var attachment in generated)
             {
@@ -42,33 +50,78 @@ namespace QuanLyHoSo.IntegrationTests
                 using var stream = archive.GetEntry("word/document.xml").Open();
                 var xml = XDocument.Load(stream);
                 var text = string.Concat(xml.Descendants(w + "t").Select(t => t.Value));
-                Assert.Contains("Phiếu chuyển đơn số 456/PC-VKS-TTra ngày 15/08/2026", text);
-                Assert.Contains("Đơn tố cáo đề ngày 10/08/2026", text);
+                Assert.Contains("10/08/2026", text);
                 Assert.Contains(record.SenderName, text);
                 Assert.Contains(record.ContactAddress, text);
-                Assert.Contains(record.Content, text);
-                Assert.Contains("Nhận xét dòng thứ nhất", text);
-                Assert.Contains("Nhận xét dòng thứ hai", text);
-                Assert.Contains("Đề xuất dòng thứ nhất", text);
-                Assert.Contains("Đề xuất dòng thứ hai", text);
-                Assert.NotEmpty(xml.Descendants(w + "br"));
-                if (attachment.FileName.StartsWith("phieu_de_xuat", StringComparison.OrdinalIgnoreCase))
-                {
-                    Assert.Contains("Nguyễn Văn Đội Trưởng", text);
-                    Assert.Contains("Lê Văn Cán Bộ", text);
-                }
-                Assert.Contains("Trần Văn Lãnh Đạo", text);
-                Assert.DoesNotContain(record.Note, text);
-                Assert.DoesNotContain(record.AdditionalNote, text);
-                Assert.DoesNotContain("Khưu Quốc Hiếu", text);
-                Assert.DoesNotContain("Quách Văn Bền", text);
-                Assert.DoesNotContain("Đặng Văn Thinh", text);
-                Assert.DoesNotContain("Thượng tá", text);
-                Assert.DoesNotContain("310/PC-VKS-TTra", text);
-                Assert.Empty(xml.Descendants(w + "highlight"));
+                Assert.NotEmpty(xml.Descendants(w + "footnoteReference"));
+                Assert.NotNull(archive.GetEntry("word/header1.xml"));
                 Assert.NotEmpty(xml.Descendants(w + "rPr"));
+                Assert.Empty(xml.Descendants(w + "highlight"));
+                if (!attachment.FileName.Contains("M03") && !attachment.FileName.Contains("M05"))
+                    Assert.Contains(record.Content, text);
+                if (attachment.FileName.Contains("M01"))
+                {
+                    Assert.Contains(details.CommanderApproverName, text);
+                    Assert.Contains(details.ProposingOfficerName, text);
+                    Assert.Contains(details.LeaderApproverName, text);
+                    foreach (var line in (details.Review + "\n" + details.Proposal).Split('\n')) Assert.Contains(line, text);
+                    Assert.Contains(xml.Descendants(w + "r"), r => r.Value.Contains("Nhận xét dòng thứ hai") && r.Element(w + "br") != null);
+                }
+                if (attachment.FileName.Contains("M02")) Assert.Contains("789/PC-PC01-Đ4", text);
+                if (attachment.FileName.Contains("M03"))
+                {
+                    Assert.Contains("888/TB-PC01-Đ4", text);
+                    Assert.Contains(record.SenderPhone, text);
+                }
+                if (attachment.FileName.Contains("M02") || attachment.FileName.Contains("M03")) Assert.Contains(details.Destination, text);
+                if (attachment.FileName.Contains("M04") || attachment.FileName.Contains("M05"))
+                    Assert.Contains("567/PHD-PC01-Đ4", text);
+                if (attachment.FileName.Contains("M04"))
+                {
+                    Assert.Contains(details.Destination, text);
+                    Assert.Contains(details.LegalBasis, text);
+                }
+                if (attachment.FileName.Contains("M05"))
+                {
+                    Assert.DoesNotContain(details.Items[2].Content, text);
+                    Assert.Equal(2, xml.Descendants(w + "p").Count(p => p.Value.StartsWith("- Nội dung")));
+                    foreach (var item in details.Items.Take(2))
+                    {
+                        Assert.Contains(item.Content, text);
+                        Assert.Contains(item.Basis, text);
+                        Assert.Contains(item.Agency, text);
+                    }
+                }
             }
-            Assert.Empty(InitialResultDocumentGenerator.Generate(record, "HS-DOC-456", "20/08/2026", db.RootPath, generated, Details()));
+            Assert.Empty(InitialResultDocumentGenerator.Generate(record, "HS-DOC-456", "20/08/2026", db.RootPath, generated, details));
+        }
+
+        [Fact]
+        public void SharedFields_ShouldRoundTripAndFillBothFixedRows()
+        {
+            using var db = new TestDatabase();
+            var details = Details();
+            details.LegalBasis = "Căn cứ chung";
+            details.Destination = "Đơn vị chung";
+            details.Items[0].Content = "Nội dung đầu";
+            details.Items[1].Content = "Nội dung sau";
+            var restored = JsonSerializer.Deserialize<InitialResultDocumentDetails>(JsonSerializer.Serialize(details));
+            var files = InitialResultDocumentGenerator.Generate(db.NewRecord(), "TEST", "20/08/2026", db.RootPath, documentDetails: restored);
+            Assert.Equal(5, files.Count);
+            foreach (var file in files.Where(f => !f.FileName.Contains("M01")))
+            {
+                using var archive = ZipFile.OpenRead(file.FilePath);
+                using var stream = archive.GetEntry("word/document.xml").Open();
+                var text = XDocument.Load(stream).Root.Value;
+                Assert.Contains(details.LegalBasis, text);
+                Assert.Contains(details.Destination, text);
+                if (file.FileName.Contains("M05"))
+                {
+                    Assert.Equal(2, text.Split(details.LegalBasis).Length - 1);
+                    Assert.Equal(2, text.Split(details.Destination).Length - 1);
+                    foreach (var item in details.Items) Assert.Contains(item.Content, text);
+                }
+            }
         }
 
         [Theory]

@@ -18,9 +18,7 @@
   <ItemGroup>
     <Resource Include="..\Assets\AppIcon.ico" Link="Assets\AppIcon.ico" />
     <Resource Include="..\Assets\Fonts\MaterialSymbolsOutlined.ttf" Link="Assets\Fonts\MaterialSymbolsOutlined.ttf" />
-    <Content Include="..\doc\templates\phieu_de_xuat.docx" Link="doc\templates\phieu_de_xuat.docx" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\doc\templates\phieu_huong_dan.docx" Link="doc\templates\phieu_huong_dan.docx" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\doc\templates\thong_bao.docx" Link="doc\templates\thong_bao.docx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\doc\templates\176_M0?_*.docx" Link="doc\templates\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\SampleData\quanlyhoso-demo.db"
              Link="SampleData\quanlyhoso-demo.db"
              CopyToOutputDirectory="PreserveNewest"

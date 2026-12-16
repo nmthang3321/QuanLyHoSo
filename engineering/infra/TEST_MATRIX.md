@@ -21,4 +21,4 @@
 | Full authenticated workflows | High | UI | Login, navigation, create/edit/search/status/logout | Gap; interactive / P1 |
 | File failure handling | High | Integration | Physical server attachment persistence and full restore covered; locked/read-only/invalid/long paths remain | Partial / P1 |
 | Concurrency | High | Integration | Double save/delete, simultaneous reads/writes, shutdown during save | Gap / P1 |
-| Document generation | Medium | Integration | All 3 templates: transfer number/dates, team/approving leaders, processor, multiline review/proposal, sender/content, highlights removed, repeat generation skipped; required fields rollback; LAN details serialization | Partial / P2; authenticated popup and file locks remain gaps |
+| Document generation | Medium | Integration | All five forms, original filenames, multiline review/proposal, signatures, complaint date, shared fields, fixed M05 rows and overrides, repeat generation skipped, required fields rollback, LAN serialization | Partial / P2; authenticated popup and file locks remain gaps |

@@ -25,4 +25,4 @@ Notes:
 - At `Kết quả xử lý ban đầu`, missing forms can be generated from `doc\templates\*.docx`, stored on the server, attached to the record, and then refreshed in the detail view.
 - The initial-result popup starts `Nhận xét` and `Đề xuất` empty. Both are required multiline fields and do not read the record's stored note fields.
 - The popup also requires `Tên đội trưởng` and `Tên lãnh đạo duyệt`. The proposing officer is taken from the record's current `Người xử lý`.
-- In `phieu_de_xuat.docx`, the entered team leader replaces `Khưu Quốc Hiếu`, the current processor replaces `Quách Văn Bền`, and the entered leader name replaces the whole static `Thượng tá Đặng Văn Thinh` string.
+- Step 5 creates all five forms together, skipping existing attachments. M04 and M05 share the guidance number. M02–M05 share the agency, legal basis, signer and archive. Both fixed M05 entries allow separate agency and basis values. Only output copies are edited.

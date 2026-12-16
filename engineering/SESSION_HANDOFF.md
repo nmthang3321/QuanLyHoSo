@@ -1,6 +1,11 @@
 # Session handoff - QuanLyHoSo
 
-Last updated: 2026-11-13
+Last updated: 2026-12-16
+
+## Step 5 Word forms - 2026-12-16
+
+- The five original 176_M01 through M05 DOCX files replace the three highlighted templates. Keep the exact Unicode filenames and original formatting. Only output copies are filled. Existing legacy attachments remain separate.
+- Deploy Client and Server together. Step 5 generates all missing M01–M05 documents as a set. M04/M05 share a guidance number. M02–M05 share the agency and legal basis with optional per-row overrides for the two fixed M05 rows. No schema change.
 
 ## Current application changes - 2026-11-13
 

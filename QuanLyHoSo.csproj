@@ -45,9 +45,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="doc\templates\phieu_de_xuat.docx" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="doc\templates\phieu_huong_dan.docx" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="doc\templates\thong_bao.docx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="doc\templates\176_M0?_*.docx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

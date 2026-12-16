@@ -16,6 +16,6 @@ Rules and behavior:
 - Clients open attachments through the authenticated `attachments/download` route. Any local downloaded copy is a temporary cache, not the authoritative file.
 - During initialization, accessible legacy attachment paths are migrated into managed server storage. An inaccessible legacy path remains metadata only until the source file is recovered.
 - Open/download/delete icon buttons use the shared `AttachmentIconButton` style.
-- At workflow step 5, if any generated form is missing, the application can create it from `doc\templates\phieu_de_xuat.docx`, `phieu_huong_dan.docx`, and `thong_bao.docx`. It creates missing forms only and appends them to `RecordAttachments`.
+- At step 5 the server adds all missing 176_M01–M05 forms under their original filenames, retaining existing attachments.
 - Generated-form detection uses attachment names, including timestamp suffixes, and does not require a client-local path to exist.
 - Full `.qlhbackup` packages include the database, attachments, and generated documents. Legacy `.db` backups include database rows only.

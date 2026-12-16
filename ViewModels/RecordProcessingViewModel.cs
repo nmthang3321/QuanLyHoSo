@@ -137,6 +137,7 @@ namespace QuanLyHoSo.ViewModels
             };
             _searchDebounceTimer.Tick += SearchDebounceTimer_Tick;
             CloseDetailCommand = new RelayCommand(CloseDetail);
+
             BackToQueueCommand = new RelayCommand(BackToQueue);
             SaveProcessingCommand = new RelayCommand(async () => await SaveProcessingAsync(), () => CanUpdateProcessing && !IsProcessingUpdateBusy);
             ConfirmDocumentDetailsCommand = new RelayCommand(async () => await ConfirmDocumentDetailsAsync(), () => CanUpdateProcessing && !IsProcessingUpdateBusy);
@@ -179,6 +180,13 @@ namespace QuanLyHoSo.ViewModels
         public ICommand BackToQueueCommand { get; }
         public ICommand SaveProcessingCommand { get; }
         public ICommand ConfirmDocumentDetailsCommand { get; }
+
+        private InitialResultDocumentDetails _documentOptions;
+        public InitialResultDocumentDetails DocumentOptions
+        {
+            get => _documentOptions;
+            private set => SetProperty(ref _documentOptions, value);
+        }
         public ICommand CancelDocumentDetailsCommand { get; }
         public bool IsDocumentDetailsOpen { get => _isDocumentDetailsOpen; private set => SetProperty(ref _isDocumentDetailsOpen, value); }
         public string DocumentTransferNumber { get => _documentTransferNumber; set => SetProperty(ref _documentTransferNumber, value); }
@@ -820,17 +828,16 @@ namespace QuanLyHoSo.ViewModels
 
         private async Task ConfirmDocumentDetailsAsync()
         {
-            var details = new InitialResultDocumentDetails
-            {
-                TransferNumber = DocumentTransferNumber,
-                TransferDate = DocumentTransferDate,
-                ComplaintDate = DocumentComplaintDate,
-                Review = DocumentReview,
-                Proposal = DocumentProposal,
-                CommanderApproverName = DocumentCommanderApproverName,
-                ProposingOfficerName = ProcessingProcessorName,
-                LeaderApproverName = DocumentLeaderApproverName
-            };
+            var details = DocumentOptions;
+
+            details.TransferNumber = DocumentTransferNumber;
+            details.TransferDate = DocumentTransferDate;
+            details.ComplaintDate = DocumentComplaintDate;
+            details.Review = DocumentReview;
+            details.Proposal = DocumentProposal;
+            details.CommanderApproverName = DocumentCommanderApproverName;
+            details.ProposingOfficerName = ProcessingProcessorName;
+            details.LeaderApproverName = DocumentLeaderApproverName;
             DocumentDetailsError = details.GetValidationMessage();
             if (!string.IsNullOrEmpty(DocumentDetailsError)) return;
             await SaveProcessingAsync(details);
@@ -890,7 +897,7 @@ namespace QuanLyHoSo.ViewModels
             var recordCode = SelectedProcessingDetail.RecordCode;
             var generateInitialResultDocuments = documentDetails != null || (ShouldOfferInitialResultDocuments()
                 && MessageBox.Show(
-                    "Hồ sơ chưa có đủ phiếu đề xuất, phiếu hướng dẫn và thông báo. Bạn có muốn tạo các file còn thiếu không?",
+                    "Bạn có muốn tạo bộ 5 mẫu M01–M05 không? Các file đã có sẽ được giữ nguyên.",
                     "Tạo tài liệu kết quả xử lý ban đầu",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question) == MessageBoxResult.Yes);
@@ -902,6 +909,8 @@ namespace QuanLyHoSo.ViewModels
                     var preview = await Task.Run(() => _dataService.GetRecordForm(recordCode));
                     if (preview == null) throw new InvalidOperationException("Không tìm thấy thông tin hồ sơ để xem trước.");
                     DocumentPreviewRecord = preview;
+                    DocumentOptions = new InitialResultDocumentDetails();
+
                     DocumentReview = string.Empty;
                     DocumentProposal = string.Empty;
                     DocumentCommanderApproverName = string.Empty;
@@ -1291,9 +1300,7 @@ namespace QuanLyHoSo.ViewModels
 
         private bool HasAllInitialResultDocuments()
         {
-            return InitialResultDocumentGenerator.HasDocument(Attachments, "phieu_de_xuat.docx")
-                && InitialResultDocumentGenerator.HasDocument(Attachments, "phieu_huong_dan.docx")
-                && InitialResultDocumentGenerator.HasDocument(Attachments, "thong_bao.docx");
+            return InitialResultDocumentGenerator.Templates.All(name => InitialResultDocumentGenerator.HasDocument(Attachments, name));
         }
 
         private static IReadOnlyList<string> GetAllowedProcessingStatuses()
