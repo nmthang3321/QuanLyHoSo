@@ -150,7 +150,11 @@
                         </StackPanel>
 
                         <TextBlock Grid.Row="1" Text="Tên máy" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="MachineNameText" Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                            <TextBlock x:Name="MachineNameText" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button x:Name="CopyPipeButton" Style="{StaticResource SecondaryButton}" Margin="12,5,0,5" Padding="8,0" Visibility="Collapsed"
+                                    Content="Sao chép địa chỉ SMB" Click="CopyPipe_Click" />
+                        </StackPanel>
 
                         <TextBlock Grid.Row="2" Text="Thời gian chạy" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
                         <TextBlock x:Name="UptimeText" Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" />

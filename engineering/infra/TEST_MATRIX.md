@@ -2,6 +2,7 @@
 
 | Feature | Risk | Test type | Automated cases | Status / priority |
 |---|---|---|---|---|
+| Windows named pipes | High | Integration | Endpoint validation, encrypted login, unauthenticated denial, dual transport session isolation, concurrent requests, Unicode file transfer, failed download preservation and restart | Remote SMB and domain policy require two machines |
 | Database initialization | Very high | Integration + smoke | Fresh file, schema/seeds, empty production processor catalog, explicit sample officers, reopen | Automated / P0 |
 | Authentication | Very high | Unit + integration | Valid, wrong password, unknown/empty user, Unicode password | Automated / P0 |
 | Authorization | Very high | Unit + integration | Role matrix, assigned-record access, data-layer create denial | Automated / P0 |

@@ -1071,7 +1071,7 @@ namespace QuanLyHoSo.ViewModels
                 if (dataAccessMode == "Client" && !Uri.TryCreate(adminServerUrl, UriKind.Absolute, out _))
                 {
                     MessageBox.Show(
-                        "Máy trạm phải nhập URL máy admin hợp lệ, ví dụ http://localhost:5055 khi kiểm thử cục bộ hoặc http://192.168.1.10:5055 khi chạy LAN.",
+                        "Nhập địa chỉ máy chủ, ví dụ smb://SERVER-PC/QuanLyHoSo hoặc http://SERVER-PC:5055.",
                         "Cài đặt dữ liệu trung tâm",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);

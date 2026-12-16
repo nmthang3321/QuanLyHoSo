@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.IO.Pipes;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -20,7 +21,10 @@ namespace QuanLyHoSo.Infrastructure.Network
         private static readonly TimeSpan ClientActiveWindow = TimeSpan.FromSeconds(90);
         private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
         private readonly AppDataService _dataService;
-        private readonly HttpListener _listener = new HttpListener();
+        private readonly HttpListener _listener;
+        private readonly bool _usePipe;
+        private readonly bool _localOnly;
+        private Task _pipeLoop;
         private readonly ConcurrentDictionary<string, DateTime> _activeClients = new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, LanSession> _sessions = new ConcurrentDictionary<string, LanSession>(StringComparer.Ordinal);
         private readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
@@ -29,14 +33,20 @@ namespace QuanLyHoSo.Infrastructure.Network
         };
         private CancellationTokenSource _cancellationTokenSource;
 
-        public LanDataServer(AppDataService dataService)
+        public LanDataServer(AppDataService dataService, bool localPipeOnly = false)
         {
             _dataService = dataService ?? throw new ArgumentNullException(nameof(dataService));
-            var prefix = BuildListenerPrefix(AppPathSettings.Current.AdminServerUrl);
-            _listener.Prefixes.Add(prefix);
+            var settings = AppPathSettings.Current;
+            _usePipe = settings.UsesSmb || settings.AlsoListenOnSmb;
+            _localOnly = localPipeOnly;
+            if (!settings.UsesSmb)
+            {
+                _listener = new HttpListener();
+                _listener.Prefixes.Add(BuildListenerPrefix(settings.AdminServerUrl));
+            }
         }
 
-        public bool IsRunning => _listener.IsListening;
+        public bool IsRunning => _listener?.IsListening == true || _pipeLoop?.IsCompleted == false;
 
         public int ConnectedClientCount
         {
@@ -62,7 +72,7 @@ namespace QuanLyHoSo.Infrastructure.Network
 
         public void Start()
         {
-            if (_listener.IsListening)
+            if (IsRunning)
             {
                 return;
             }
@@ -70,12 +80,19 @@ namespace QuanLyHoSo.Infrastructure.Network
             try
             {
                 _cancellationTokenSource = new CancellationTokenSource();
-                _listener.Start();
-                _ = Task.Run(() => ListenAsync(_cancellationTokenSource.Token));
+                var token = _cancellationTokenSource.Token;
+                _listener?.Start();
+                if (_usePipe)
+                {
+                    var first = LanPipe.Create(true, _localOnly);
+                    _pipeLoop = Task.Run(() => ListenPipes(first, token));
+                }
+                if (_listener != null) _ = Task.Run(() => ListenAsync(token));
                 AppLogger.Info("LAN", "StartServer", $"Admin LAN server is listening at {AppPathSettings.Current.AdminServerUrl}.");
             }
             catch (Exception ex)
             {
+                Stop();
                 AppLogger.Error("LAN", "StartServer", ex, "Cannot start admin LAN server.");
                 throw;
             }
@@ -83,7 +100,7 @@ namespace QuanLyHoSo.Infrastructure.Network
 
         public void Stop()
         {
-            if (!_listener.IsListening)
+            if (_cancellationTokenSource == null)
             {
                 return;
             }
@@ -91,7 +108,9 @@ namespace QuanLyHoSo.Infrastructure.Network
             try
             {
                 _cancellationTokenSource?.Cancel();
-                _listener.Stop();
+                if (_listener?.IsListening == true) _listener.Stop();
+                _pipeLoop?.GetAwaiter().GetResult();
+                _pipeLoop = null;
                 _cancellationTokenSource?.Dispose();
                 _cancellationTokenSource = null;
                 _activeClients.Clear();
@@ -102,6 +121,50 @@ namespace QuanLyHoSo.Infrastructure.Network
             {
                 AppLogger.Error("LAN", "StopServer", ex, "Cannot stop admin LAN server.");
                 throw;
+            }
+        }
+
+        private async Task ListenPipes(NamedPipeServerStream pending, CancellationToken stop)
+        {
+            using var slots = new SemaphoreSlim(16);
+            var workers = new System.Collections.Generic.List<Task>();
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    await slots.WaitAsync(stop);
+                    await pending.WaitForConnectionAsync(stop);
+                    var connected = pending;
+                    pending = LanPipe.Create(false, _localOnly);
+                    workers.RemoveAll(task => task.IsCompleted);
+                    workers.Add(Task.Run(async () =>
+                    {
+                        using (connected)
+                        try
+                        {
+                            await LanPipe.Serve(connected, (route, body, machine, sid) =>
+                            {
+                                stop.ThrowIfCancellationRequested();
+                                if (!string.IsNullOrWhiteSpace(machine) && machine.Length <= 100)
+                                    _activeClients[machine] = DateTime.UtcNow;
+                                return Dispatch(route, body, sid);
+                            }, stop);
+                        }
+                        catch (Exception ex)
+                        {
+                            if (!stop.IsCancellationRequested)
+                                AppLogger.Warning("LAN", "PipeConnection", "SMB connection closed.", ex);
+                        }
+                        finally { slots.Release(); }
+                    }));
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            catch (Exception ex) { AppLogger.Error("LAN", "ListenPipes", ex, "SMB listener stopped."); }
+            finally
+            {
+                pending.Dispose();
+                await Task.WhenAll(workers);
             }
         }
 
@@ -191,7 +254,7 @@ namespace QuanLyHoSo.Infrastructure.Network
             _activeClients[clientMachine] = DateTime.UtcNow;
         }
 
-        private object Dispatch(string route, string body)
+        private object Dispatch(string route, string body, string sid = null)
         {
             if (string.Equals(route, "health", StringComparison.OrdinalIgnoreCase))
             {
@@ -211,13 +274,13 @@ namespace QuanLyHoSo.Infrastructure.Network
                 var authenticatedUser = _dataService.AuthenticateUser(login?.UserName, login?.Password);
                 if (authenticatedUser != null)
                 {
-                    authenticatedUser.SessionToken = CreateSession(authenticatedUser.Id);
+                    authenticatedUser.SessionToken = CreateSession(authenticatedUser.Id, sid);
                 }
 
                 return authenticatedUser;
             }
 
-            var user = ResolveSessionUser(ReadEnvelopeUser(body));
+            var user = ResolveSessionUser(ReadEnvelopeUser(body), sid);
             using (AuthContext.BeginRequestScope(user))
             {
                 switch (route)
@@ -397,7 +460,7 @@ namespace QuanLyHoSo.Infrastructure.Network
             }
         }
 
-        private string CreateSession(int userId)
+        private string CreateSession(int userId, string sid)
         {
             RemoveExpiredSessions();
             var tokenBytes = new byte[32];
@@ -407,11 +470,11 @@ namespace QuanLyHoSo.Infrastructure.Network
             }
 
             var token = Convert.ToBase64String(tokenBytes);
-            _sessions[token] = new LanSession(userId, DateTime.UtcNow.Add(SessionLifetime));
+            _sessions[token] = new LanSession(userId, DateTime.UtcNow.Add(SessionLifetime), sid);
             return token;
         }
 
-        private AppUser ResolveSessionUser(AppUser claimedUser)
+        private AppUser ResolveSessionUser(AppUser claimedUser, string sid)
         {
             if (claimedUser == null ||
                 string.IsNullOrWhiteSpace(claimedUser.SessionToken) ||
@@ -427,6 +490,9 @@ namespace QuanLyHoSo.Infrastructure.Network
                 throw new UnauthorizedAccessException("Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
             }
 
+            if (session.Sid != sid)
+                throw new UnauthorizedAccessException("Phiên đăng nhập không thuộc kết nối này.");
+
             var authenticatedUser = _dataService.GetActiveUserForSession(session.UserId);
             if (authenticatedUser == null)
             {
@@ -435,7 +501,7 @@ namespace QuanLyHoSo.Infrastructure.Network
             }
 
             authenticatedUser.SessionToken = claimedUser.SessionToken;
-            _sessions[claimedUser.SessionToken] = new LanSession(session.UserId, DateTime.UtcNow.Add(SessionLifetime));
+            _sessions[claimedUser.SessionToken] = new LanSession(session.UserId, DateTime.UtcNow.Add(SessionLifetime), sid);
             return authenticatedUser;
         }
 
@@ -530,13 +596,15 @@ namespace QuanLyHoSo.Infrastructure.Network
 
         private sealed class LanSession
         {
-            public LanSession(int userId, DateTime expiresAtUtc)
+            public LanSession(int userId, DateTime expiresAtUtc, string sid)
             {
+                Sid = sid;
                 UserId = userId;
                 ExpiresAtUtc = expiresAtUtc;
             }
 
             public int UserId { get; }
+            public string Sid { get; }
             public DateTime ExpiresAtUtc { get; }
         }
     }

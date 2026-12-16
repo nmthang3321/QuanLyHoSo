@@ -19,6 +19,7 @@ namespace QuanLyHoSo.Server
                 var options = ServerOptions.Parse(args);
                 options.PrepareSampleDatabase();
                 AppPathSettings.UseServerMode(options.DatabasePath, options.LogFolder, options.AdminServerUrl);
+                AppPathSettings.Current.AlsoListenOnSmb = Array.Exists(args, arg => arg.Equals("--with-smb", StringComparison.OrdinalIgnoreCase));
                 AppDataService.Instance.Initialize(options.UseSampleData);
 
                 var application = new Application

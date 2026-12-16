@@ -9,6 +9,19 @@ Mở **QuanLyHoSo Client** trên máy trạm, kết nối tới **QuanLyHoSo Ser
 
 Quản trị viên có thể phân công và cập nhật hồ sơ. Cán bộ chỉ cập nhật hồ sơ được giao cho mình. Lãnh đạo có thể mở chi tiết xử lý để theo dõi ở chế độ chỉ đọc.
 
+<details>
+<summary>Cấu hình kết nối cho quản trị viên khi mạng nội bộ chặn HTTP</summary>
+
+1. Kiểm tra với quản trị mạng rằng các máy được phép dùng SMB Named Pipes tới máy chủ qua TCP 445. Không chia sẻ thư mục chứa file `.db`, bản sao lưu hoặc tài liệu.
+2. Khi cài Server, chọn **SMB named pipes only** để chạy riêng SMB. Chỉ chọn **HTTP and SMB named pipes** nếu cần phục vụ cả máy trạm HTTP cũ và mạng cho phép. Giữ nguyên đường dẫn dữ liệu của đơn vị khi nâng cấp.
+3. Trên Server, sao chép địa chỉ SMB. Khi cài Client, nhập địa chỉ đó, ví dụ `smb://SERVER-PC/QuanLyHoSo`. Thay `SERVER-PC` bằng tên máy chủ thật.
+4. Với Client đã cài bản hỗ trợ SMB, đóng ứng dụng rồi sửa trường `AdminServerUrl` trong `%LocalAppData%\QuanLyHoSo\Settings\path-settings.json`. Giữ `DataAccessMode` là `Client`. Mở lại ứng dụng bằng tài khoản Windows được phép kết nối rồi đăng nhập bằng tài khoản phần mềm.
+5. Trước khi triển khai rộng, thử trên hai máy với dữ liệu kiểm thử. Kiểm tra quyền xem hồ sơ, tải tài liệu và kết nối lại sau khi khởi động lại Server. Nếu không kết nối được, kiểm tra chế độ Server, tên máy và quyền Windows với quản trị mạng.
+
+Ở chế độ SMB, gói khôi phục gửi từ Client phải nhỏ hơn 192 MiB do giới hạn kích thước yêu cầu. Xem [hướng dẫn cấu hình kỹ thuật](engineering/infra/LAN_API.md#windows-named-pipes) để giới hạn nhóm tài khoản Windows và thiết lập xác thực hai chiều.
+
+</details>
+
 ## 1. Nhập hồ sơ
 
 ### 1.1. Tạo hồ sơ mới

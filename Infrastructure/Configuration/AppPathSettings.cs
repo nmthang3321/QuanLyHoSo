@@ -16,6 +16,11 @@ namespace QuanLyHoSo.Infrastructure.Configuration
         public string DataAccessMode { get; set; }
         public string AdminMachineName { get; set; }
         public string AdminServerUrl { get; set; }
+        [JsonIgnore]
+        public bool AlsoListenOnSmb { get; set; }
+
+        [JsonIgnore]
+        public bool UsesSmb => AdminServerUrl?.StartsWith("smb://", StringComparison.OrdinalIgnoreCase) == true;
 
         [JsonIgnore]
         public bool IsClientMode => string.Equals(DataAccessMode, "Client", StringComparison.OrdinalIgnoreCase);
@@ -145,6 +150,10 @@ namespace QuanLyHoSo.Infrastructure.Configuration
                 settings.AdminServerUrl = NormalizeAdminServerUrl(settings.AdminServerUrl);
                 return settings;
             }
+            catch (ArgumentException ex) when (ex.ParamName == nameof(AdminServerUrl))
+            {
+                throw;
+            }
             catch
             {
                 return defaults;
@@ -169,6 +178,20 @@ namespace QuanLyHoSo.Infrastructure.Configuration
                 ? "http://localhost:5055"
                 : value.Trim().TrimEnd('/');
 
+            if (url.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                var parts = url.Substring(2).Split('\\');
+                if (parts.Length != 3 || !parts[1].Equals("pipe", StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException(@"Địa chỉ cần có dạng \\SERVER\pipe\QuanLyHoSo.", nameof(AdminServerUrl));
+                url = "smb://" + parts[0] + "/" + parts[2];
+            }
+            if (url.StartsWith("smb:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host)
+                    || !url.Equals("smb://" + uri.Host + "/QuanLyHoSo", StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Địa chỉ SMB cần có dạng smb://SERVER/QuanLyHoSo.", nameof(AdminServerUrl));
+                return "smb://" + uri.Host + "/QuanLyHoSo";
+            }
             return url;
         }
     }

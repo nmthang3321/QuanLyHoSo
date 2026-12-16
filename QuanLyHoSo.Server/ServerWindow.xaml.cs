@@ -71,6 +71,8 @@ namespace QuanLyHoSo.Server
         {
             ClientUrlText.Text = BuildClientUrl();
             MachineNameText.Text = Environment.MachineName;
+            if (AppPathSettings.Current.AlsoListenOnSmb && !AppPathSettings.Current.UsesSmb)
+                CopyPipeButton.Visibility = Visibility.Visible;
         }
 
         private static System.Drawing.Icon LoadTrayIcon()
@@ -91,6 +93,8 @@ namespace QuanLyHoSo.Server
         private static string BuildClientUrl()
         {
             var configured = new Uri(AppPathSettings.Current.AdminServerUrl);
+            if (AppPathSettings.Current.UsesSmb)
+                return $"smb://{Environment.MachineName}/QuanLyHoSo";
             if (configured.Host != "0.0.0.0" && configured.Host != "*")
             {
                 return configured.ToString().TrimEnd('/');
@@ -240,6 +244,11 @@ namespace QuanLyHoSo.Server
         {
             ResetAdminPasswordText.Text = string.Empty;
             ResetAdminDialog.Visibility = Visibility.Collapsed;
+        }
+
+        private void CopyPipe_Click(object sender, RoutedEventArgs e)
+        {
+            Clipboard.SetText($"smb://{Environment.MachineName}/QuanLyHoSo");
         }
 
         private void CopyUrl_Click(object sender, RoutedEventArgs e)

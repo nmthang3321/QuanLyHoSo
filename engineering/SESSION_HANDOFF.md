@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-16
 
+## Optional Windows named pipe transport - 2026-12-16
+
+- Server supports HTTP, SMB only and dual listening. Client selects one endpoint. See `engineering/infra/LAN_API.md` for setup, identity controls, transfer limits and two-machine validation. SQLite and managed files stay local to the server.
+
 ## Step 5 Word forms - 2026-12-16
 
 - The five original 176_M01 through M05 DOCX files replace the three highlighted templates. Keep the exact Unicode filenames and original formatting. Only output copies are filled. Existing legacy attachments remain separate.

@@ -12,19 +12,25 @@ namespace QuanLyHoSo.Infrastructure.Network
     public sealed class LanDataClient : IDisposable
     {
         private readonly HttpClient _httpClient;
+        private readonly string _pipeHost;
         private readonly JsonSerializerOptions _jsonOptions;
         private readonly Timer _heartbeatTimer;
 
         public LanDataClient()
         {
-            _httpClient = new HttpClient
+            if (AppPathSettings.Current.UsesSmb)
+                _pipeHost = new Uri(AppPathSettings.Current.AdminServerUrl).Host;
+            else
             {
-                BaseAddress = new Uri(AppPathSettings.Current.AdminServerUrl + "/"),
-                Timeout = Timeout.InfiniteTimeSpan
-            };
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("X-QuanLyHoSo-Client", Environment.MachineName);
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(LanProtocolVersion.ClientVersionHeader, LanProtocolVersion.Current);
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(LanProtocolVersion.ActualClientVersionHeader, LanProtocolVersion.Current);
+                _httpClient = new HttpClient
+                {
+                    BaseAddress = new Uri(AppPathSettings.Current.AdminServerUrl + "/"),
+                    Timeout = Timeout.InfiniteTimeSpan
+                };
+                _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("X-QuanLyHoSo-Client", Environment.MachineName);
+                _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(LanProtocolVersion.ClientVersionHeader, LanProtocolVersion.Current);
+                _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(LanProtocolVersion.ActualClientVersionHeader, LanProtocolVersion.Current);
+            }
             _jsonOptions = new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true
@@ -40,7 +46,7 @@ namespace QuanLyHoSo.Infrastructure.Network
                 throw new InvalidOperationException("Máy server không trả về trạng thái sẵn sàng.");
             }
 
-            if (!health.IsClientVersionSupported && !string.IsNullOrWhiteSpace(health.RequiredClientVersion))
+            if (_pipeHost == null && !health.IsClientVersionSupported && !string.IsNullOrWhiteSpace(health.RequiredClientVersion))
             {
                 _httpClient.DefaultRequestHeaders.Remove(LanProtocolVersion.ClientVersionHeader);
                 _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(
@@ -68,7 +74,7 @@ namespace QuanLyHoSo.Infrastructure.Network
 
         public T Call<T>(string route, object data)
         {
-            return Call<T>(route, data, TimeSpan.FromSeconds(5));
+            return Call<T>(route, data, _pipeHost != null && route != "health" ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(5));
         }
 
         public T Call<T>(string route, object data, TimeSpan timeout)
@@ -81,8 +87,13 @@ namespace QuanLyHoSo.Infrastructure.Network
                     Data = data
                 };
                 var json = JsonSerializer.Serialize(envelope, _jsonOptions);
-                using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var timeoutSource = new CancellationTokenSource(timeout);
+                if (_pipeHost != null)
+                {
+                    var reply = PipeCall(route, json, null, timeoutSource.Token);
+                    return typeof(T) == typeof(object) ? default : JsonSerializer.Deserialize<T>(reply, _jsonOptions);
+                }
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var response = _httpClient.PostAsync($"api/{route}", content, timeoutSource.Token).GetAwaiter().GetResult();
                 var responseBody = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
 
@@ -125,8 +136,13 @@ namespace QuanLyHoSo.Infrastructure.Network
                     Data = data
                 };
                 var json = JsonSerializer.Serialize(envelope, _jsonOptions);
-                using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var timeoutSource = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                if (_pipeHost != null)
+                {
+                    PipeCall(route, json, destinationPath, timeoutSource.Token);
+                    return;
+                }
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var response = _httpClient.PostAsync($"api/{route}", content, timeoutSource.Token).GetAwaiter().GetResult();
                 if (!response.IsSuccessStatusCode)
                 {
@@ -155,10 +171,24 @@ namespace QuanLyHoSo.Infrastructure.Network
             }
         }
 
+        private string PipeCall(string route, string json, string destination, CancellationToken token)
+        {
+            try
+            {
+                return LanPipe.Exchange(_pipeHost, route, json, destination, token).GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (token.IsCancellationRequested || ex is System.IO.IOException ||
+                ex is UnauthorizedAccessException || ex is System.Security.Authentication.AuthenticationException ||
+                ex is TimeoutException)
+            {
+                throw new LanServerUnavailableException(AppPathSettings.Current.AdminServerUrl, ex);
+            }
+        }
+
         public void Dispose()
         {
             _heartbeatTimer.Dispose();
-            _httpClient.Dispose();
+            _httpClient?.Dispose();
         }
     }
 }

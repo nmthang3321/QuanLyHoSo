@@ -6,7 +6,7 @@ Main files: server Program/Window/project, Core/Shared projects, `AppPathSetting
 
 Modes: `AdminHost` and `Client`.
 
-- Client never opens SQLite; it calls the server HTTP API.
+- Client never opens SQLite. HTTP and Windows named pipes share the same Server dispatch and authorization logic.
 - `QuanLyHoSo.Server` can host the API independently.
 - WPF defaults to `Client`; use explicit `AdminHost` only for single-machine/legacy compatibility.
 - Connection failures surface through `LanServerUnavailableException`.
@@ -29,3 +29,17 @@ dotnet run --project QuanLyHoSo.Server\QuanLyHoSo.Server.csproj -- --url http://
 ```
 
 This opens the WPF server console. Close/minimize sends it to the system tray; only `Thoát máy chủ` stops it. It is not a Windows Service.
+
+## Windows named pipes
+
+Choose HTTP, SMB only or both in Server setup. The default is HTTP. For existing installations keep the database and log switches and replace the connection arguments with `--url smb://localhost/QuanLyHoSo` for SMB only or `--url http://0.0.0.0:5055 --with-smb` for dual mode. SMB-only startup never starts HTTP. Dual mode still exposes the original HTTP API. The SMB-only installer does not change firewall rules, remove prior HTTP rules or enable Windows file sharing.
+
+Enter `smb://SERVER-PC/QuanLyHoSo` during Client setup, or set `AdminServerUrl` in `%LocalAppData%\QuanLyHoSo\Settings\path-settings.json` with `DataAccessMode` set to `Client`. Restart the Client. The installer tests pipe availability only. Startup checks health over the authenticated channel. There is no automatic fallback to HTTP.
+
+Use an authorized private network with SMB named pipes allowed between approved hosts. Prefer a DNS hostname. No database or document share is required. Administrators control permitted machines, SMB signing and encryption through Windows/domain policy. Do not expose TCP 445 to the public internet.
+
+The pipe ACL allows the server owner and network logons, excluding anonymous access. NegotiateStream requires encryption and signing with Windows credentials. Guest and anonymous identities are rejected. Set the Server process variable `QUANLYHOSO_PIPE_GROUP` to restrict access to a specific Windows group, e.g. `DOMAIN\HoSoUsers`. In domain deployments register a unique service SPN on the actual Server account and set the matching `QUANLYHOSO_PIPE_SPN` on Clients to require mutual authentication. Otherwise Windows may negotiate NTLM depending on policy. Application login is still required. Sessions are scoped to the transport and Windows SID.
+
+Up to 16 exchanges run concurrently. JSON is bounded at 256 MiB including Base64 uploads, so restore packages must be smaller than 192 MiB over this transport. Downloads stream to a temporary file before replacement. Verify saved state before retrying a timed-out write.
+
+Before rollout verify login, permission denial, Unicode attachment transfer and reconnect after restart from a separate authorized workstation. Test backup and restore only on isolated data. Local tests do not verify remote SMB, firewall or domain policy.
