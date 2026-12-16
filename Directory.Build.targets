@@ -1,0 +1,7 @@
+<Project>
+  <!-- C# Dev Kit 11.12 injects a .NET 10 cache task into terminal builds.
+       Keep design-time builds and SDK 10+ unaffected. -->
+  <PropertyGroup Condition="'$(EnableProjectDataOnBuild)' == 'true' and '$(DesignTimeBuild)' != 'true' and '$(NETCoreSdkVersion)' != '' and $([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '10.0.0'))">
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+</Project>
