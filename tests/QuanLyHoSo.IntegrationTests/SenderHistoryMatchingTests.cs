@@ -32,19 +32,19 @@ namespace QuanLyHoSo.IntegrationTests
 
         [Fact]
         [Trait("Category", "Regression")]
-        public void EnteredPhone_ShouldBeNormalizedAndRequiredToMatch()
+        public void EnteredPhone_ShouldNotRestrictNameMatches()
         {
             using var db = new TestDatabase();
             var originalCode = db.Service.SaveRecordForm(Draft(db, "Lê Thị Trùng Tên", "0912 345 678"));
 
             var match = Assert.Single(db.Service.GetSenderRecords(Draft(db, "Lê Thị Trùng Tên", "+84 912 345 678")));
             Assert.Equal(originalCode, match.RecordCode);
-            Assert.Empty(db.Service.GetSenderRecords(Draft(db, "Lê Thị Trùng Tên", "0999 111 222")));
+            Assert.Single(db.Service.GetSenderRecords(Draft(db, "Lê Thị Trùng Tên", "0999 111 222")));
         }
 
         [Fact]
         [Trait("Category", "Regression")]
-        public void DifferentNameOrArea_ShouldReturnNothing()
+        public void DifferentName_ShouldExcludeButDifferentAreaShouldMatch()
         {
             using var db = new TestDatabase();
             db.Service.SaveRecordForm(Draft(db, "Lê Thị Trùng Tên", "0912 345 678"));
@@ -52,12 +52,12 @@ namespace QuanLyHoSo.IntegrationTests
             Assert.Empty(db.Service.GetSenderRecords(Draft(db, "Nguyễn Văn Khác", string.Empty)));
             var otherArea = Draft(db, "Lê Thị Trùng Tên", string.Empty);
             otherArea.AreaName = "Phường Mỹ Thới";
-            Assert.Empty(db.Service.GetSenderRecords(otherArea));
+            Assert.Single(db.Service.GetSenderRecords(otherArea));
         }
 
         [Fact]
         [Trait("Category", "Regression")]
-        public void MissingArea_ShouldIgnoreAreaButEnteredAreaMustMatch()
+        public void Area_ShouldAlwaysBeIgnored()
         {
             using var db = new TestDatabase();
             var originalCode = db.Service.SaveRecordForm(Draft(db, "Lê Thị Trùng Tên", "0912 345 678"));
@@ -68,7 +68,7 @@ namespace QuanLyHoSo.IntegrationTests
 
             var wrongArea = Draft(db, "Lê Thị Trùng Tên", "+84 912 345 678");
             wrongArea.AreaName = "Phường Mỹ Thới";
-            Assert.Empty(db.Service.GetSenderRecords(wrongArea));
+            Assert.Single(db.Service.GetSenderRecords(wrongArea));
         }
 
         [Fact]

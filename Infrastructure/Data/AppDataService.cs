@@ -1698,25 +1698,6 @@ VALUES ($createdAt, $senderName, $scope, $targetName, $kpiTarget, $message);";
             }
         }
 
-        private static void AddDuplicateComplaintConditions(SqliteCommand command, List<string> conditions, RecordFormDraft record)
-        {
-            conditions.Add("normalize_sender(SenderName) = $duplicateSenderName");
-            command.Parameters.AddWithValue("$duplicateSenderName", NormalizeSenderText(record.SenderName));
-
-            if (!string.IsNullOrWhiteSpace(record.AreaName))
-            {
-                conditions.Add("normalize_sender(AreaName) = $duplicateAreaName");
-                command.Parameters.AddWithValue("$duplicateAreaName", NormalizeSenderText(record.AreaName));
-            }
-
-            var phone = NormalizeSenderPhone(record.SenderPhone);
-            if (phone.Length > 0)
-            {
-                conditions.Add("normalize_phone(SenderPhone) = $duplicateSenderPhone");
-                command.Parameters.AddWithValue("$duplicateSenderPhone", phone);
-            }
-        }
-
         public IReadOnlyList<SenderRecordHistory> GetSenderRecords(RecordFormDraft record)
         {
             if (AppPathSettings.Current.IsClientMode)
@@ -1727,7 +1708,8 @@ VALUES ($createdAt, $senderName, $scope, $targetName, $kpiTarget, $message);";
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
             var conditions = new List<string>();
-            AddDuplicateComplaintConditions(command, conditions, record);
+            conditions.Add("normalize_sender(SenderName) = $duplicateSenderName");
+            command.Parameters.AddWithValue("$duplicateSenderName", NormalizeSenderText(record.SenderName));
             ApplyUserRecordScope(command, conditions);
             command.CommandText = SenderHistorySelectSql
                 + " WHERE " + string.Join(" AND ", conditions)
@@ -1735,7 +1717,7 @@ VALUES ($createdAt, $senderName, $scope, $targetName, $kpiTarget, $message);";
             List<SenderRecordHistory> result;
             using (var reader = command.ExecuteReader())
             {
-                result = ReadSenderHistoryRows(reader, record, confirmedSender: true);
+                result = ReadSenderHistoryRows(reader);
             }
             return result;
         }
@@ -1746,7 +1728,7 @@ SELECT RecordCode, ReceivedDate, SenderName, SenderPhone, ContactAddress, AreaNa
        ResubmissionReason
 FROM (SELECT * FROM Records WHERE DeletedAt = '') AS Records";
 
-        private static List<SenderRecordHistory> ReadSenderHistoryRows(SqliteDataReader reader, RecordFormDraft record, bool confirmedSender)
+        private static List<SenderRecordHistory> ReadSenderHistoryRows(SqliteDataReader reader)
         {
             var result = new List<SenderRecordHistory>();
             while (reader.Read()) result.Add(new SenderRecordHistory
@@ -1756,9 +1738,8 @@ FROM (SELECT * FROM Records WHERE DeletedAt = '') AS Records";
                 AreaName = reader.GetString(5), CaseType = reader.GetString(6), Content = reader.GetString(7),
                 Status = reader.GetString(8), OriginalRecordCode = reader.GetString(9), ResolutionSummary = reader.GetString(10),
                 ResubmissionReason = reader.IsDBNull(11) ? string.Empty : reader.GetString(11),
-                IsSameCase = string.IsNullOrWhiteSpace(record.AreaName)
-                    || NormalizeSenderText(reader.GetString(5)) == NormalizeSenderText(record.AreaName),
-                IsConfirmedSender = confirmedSender
+                IsSameCase = true,
+                IsConfirmedSender = true
             });
             return result;
         }
@@ -1805,11 +1786,11 @@ FROM (SELECT * FROM Records WHERE DeletedAt = '') AS Records";
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             var conditions = new List<string> { "RecordCode = $originalCode", "DeletedAt = ''", "OriginalRecordCode = ''" };
-            AddDuplicateComplaintConditions(command, conditions, record);
+            ApplyUserRecordScope(command, conditions);
             command.Parameters.AddWithValue("$originalCode", NormalizeDbText(record.OriginalRecordCode));
             command.CommandText = "SELECT Id FROM Records WHERE " + string.Join(" AND ", conditions) + ";";
             var id = command.ExecuteScalar();
-            if (id == null) throw new InvalidOperationException("Hồ sơ tham chiếu phải còn trong danh sách, chưa là hồ sơ gửi lại và cùng người gửi; nếu có nhập địa bàn hoặc số điện thoại thì các thông tin đó cũng phải khớp.");
+            if (id == null) throw new InvalidOperationException("Hồ sơ gốc không còn khả dụng hoặc đã là hồ sơ trùng.");
             return Convert.ToInt32(id, CultureInfo.InvariantCulture);
         }
 
@@ -2227,7 +2208,7 @@ LIMIT 1;";
                 + " WHERE " + string.Join(" AND ", conditions)
                 + " ORDER BY ReceivedDate DESC, Id DESC;";
             using var reader = command.ExecuteReader();
-            return ReadSenderHistoryRows(reader, record, confirmedSender: true);
+            return ReadSenderHistoryRows(reader);
         }
 
         public string SaveRecordForm(RecordFormDraft record, string originalRecordCode = null)
@@ -3335,7 +3316,8 @@ WHERE Id = $recordId;";
                 : attachments;
             ReplaceAttachments(connection, transaction, recordId.Value, PrepareAttachmentsForServerStorage(recordCode, attachmentsToSave));
 
-            if (generateInitialResultDocuments && GetProcessStepNumber(persistedStatus) == 5 && documentDetails != null)
+            if (generateInitialResultDocuments && GetProcessStepNumber(persistedStatus) == 5
+                && documentDetails?.Includes(InitialResultDocumentDetails.ProposalFile) == true)
             {
                 SaveInitialResultDocumentMetadata(connection, transaction, recordId.Value, documentDetails);
             }

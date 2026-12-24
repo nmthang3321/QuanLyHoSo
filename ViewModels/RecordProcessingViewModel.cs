@@ -49,7 +49,6 @@ namespace QuanLyHoSo.ViewModels
         private string _processingStatus;
         private string _resubmissionNote = string.Empty;
         private string _transferAreaName;
-        private string _transferAreaSearchText;
         private string _selectedArea;
         private string _selectedMetricKey = "All";
         private string _selectedSeverity;
@@ -65,7 +64,6 @@ namespace QuanLyHoSo.ViewModels
         private bool _isDocumentDetailsOpen;
         private string _documentTransferNumber;
         private DateTime? _documentTransferDate;
-        private DateTime? _documentComplaintDate;
         private string _documentReview;
         private string _documentProposal;
         private string _documentCommanderApproverName;
@@ -93,14 +91,11 @@ namespace QuanLyHoSo.ViewModels
             ProcessSteps = new ObservableCollection<ProcessStep>();
             History = new ObservableCollection<ProcessHistoryItem>();
             var processorNamesTask = Task.Run(() => _dataService.GetProcessorNames());
-            var transferAreasTask = Task.Run(() => _dataService.GetAreaNames());
             var areaFiltersTask = Task.Run(() => _dataService.GetAreaNames(includeAll: true));
             var severityFiltersTask = Task.Run(() => _dataService.GetCatalogValues("Priority", includeAll: true));
-            Task.WhenAll(processorNamesTask, transferAreasTask, areaFiltersTask, severityFiltersTask).GetAwaiter().GetResult();
+            Task.WhenAll(processorNamesTask, areaFiltersTask, severityFiltersTask).GetAwaiter().GetResult();
 
             ProcessorNames = new ObservableCollection<string>(processorNamesTask.Result);
-            TransferAreas = AreaSelectionOptions.Build(transferAreasTask.Result, includeGroupRows: true, groupRowsSelectable: false);
-            FilteredTransferAreas = AreaSelectionOptions.Filter(TransferAreas, null);
             Attachments = new ObservableCollection<AttachmentDraft>();
             ProcessingStatuses = new ObservableCollection<string>(GetAllowedProcessingStatuses());
             StatusFilters = new ObservableCollection<string>
@@ -124,6 +119,12 @@ namespace QuanLyHoSo.ViewModels
                 CustomFilter
             };
             _dataService.CatalogChanged += DataService_CatalogChanged;
+            AddGuidanceRowCommand = new RelayCommand(() => GuidanceRows.Add(new GuidanceItem()));
+            RemoveGuidanceRowCommand = new RelayCommand(() =>
+            {
+                if (GuidanceRows.Count > 2) GuidanceRows.RemoveAt(GuidanceRows.Count - 1);
+            }, () => GuidanceRows.Count > 2);
+            GuidanceRows.CollectionChanged += (_, __) => ((RelayCommand)RemoveGuidanceRowCommand).RaiseCanExecuteChanged();
             ApplyFilterCommand = new RelayCommand(ReloadFromFirstPage);
             ViewRecordCommand = new RelayCommand(ViewRecord);
             ViewProcessingDetailCommand = new RelayCommand(ViewProcessingDetail);
@@ -160,8 +161,6 @@ namespace QuanLyHoSo.ViewModels
         public ObservableCollection<ProcessStep> ProcessSteps { get; }
         public ObservableCollection<ProcessHistoryItem> History { get; }
         public ObservableCollection<string> ProcessorNames { get; }
-        public ObservableCollection<AreaSelectionOption> TransferAreas { get; }
-        public ObservableCollection<AreaSelectionOption> FilteredTransferAreas { get; }
         public ObservableCollection<AttachmentDraft> Attachments { get; }
         public bool HasAttachments => Attachments.Count > 0;
         public ObservableCollection<string> ProcessingStatuses { get; }
@@ -181,6 +180,45 @@ namespace QuanLyHoSo.ViewModels
         public ICommand SaveProcessingCommand { get; }
         public ICommand ConfirmDocumentDetailsCommand { get; }
 
+        public sealed class TemplateChoice : ViewModelBase
+        {
+            public DocumentFormFields Fields { get; } = new DocumentFormFields();
+            public string FileName { get; }
+            public string Label { get; }
+            public bool Available { get; }
+            private bool _selected;
+            public bool Selected
+            {
+                get => _selected;
+                set => SetProperty(ref _selected, Available && value);
+            }
+
+            public TemplateChoice(string fileName, bool available)
+            {
+                FileName = fileName;
+                Available = available;
+                Label = Path.GetFileNameWithoutExtension(fileName).Substring("176_".Length).Replace("_", " · ")
+                    + (available ? "" : " (đã có)");
+            }
+        }
+
+        public TemplateChoice[] DocumentChoices { get; private set; }
+        public ObservableCollection<GuidanceItem> GuidanceRows { get; } = new ObservableCollection<GuidanceItem>();
+        public ICommand AddGuidanceRowCommand { get; }
+        public ICommand RemoveGuidanceRowCommand { get; }
+
+        private void PrepareDocumentChoices()
+        {
+            DocumentChoices = InitialResultDocumentGenerator.Templates.Select(name =>
+                new TemplateChoice(name, !InitialResultDocumentGenerator.HasDocument(Attachments, name))).ToArray();
+            GuidanceRows.Clear();
+            GuidanceRows.Add(new GuidanceItem());
+            GuidanceRows.Add(new GuidanceItem());
+            foreach (var choice in DocumentChoices)
+                choice.PropertyChanged += (_, __) => DocumentDetailsError = string.Empty;
+            OnPropertyChanged(nameof(DocumentChoices));
+        }
+
         private InitialResultDocumentDetails _documentOptions;
         public InitialResultDocumentDetails DocumentOptions
         {
@@ -191,7 +229,6 @@ namespace QuanLyHoSo.ViewModels
         public bool IsDocumentDetailsOpen { get => _isDocumentDetailsOpen; private set => SetProperty(ref _isDocumentDetailsOpen, value); }
         public string DocumentTransferNumber { get => _documentTransferNumber; set => SetProperty(ref _documentTransferNumber, value); }
         public DateTime? DocumentTransferDate { get => _documentTransferDate; set => SetProperty(ref _documentTransferDate, value); }
-        public DateTime? DocumentComplaintDate { get => _documentComplaintDate; set => SetProperty(ref _documentComplaintDate, value); }
         public string DocumentReview { get => _documentReview; set => SetProperty(ref _documentReview, value); }
         public string DocumentProposal { get => _documentProposal; set => SetProperty(ref _documentProposal, value); }
         public string DocumentCommanderApproverName { get => _documentCommanderApproverName; set => SetProperty(ref _documentCommanderApproverName, value); }
@@ -202,49 +239,12 @@ namespace QuanLyHoSo.ViewModels
         public ICommand OpenAttachmentCommand { get; }
         public ICommand DownloadAttachmentCommand { get; }
         public ICommand SaveAttachmentChangesCommand { get; }
-        public string TransferAreaSearchText
-        {
-            get => _transferAreaSearchText;
-            set
-            {
-                if (SetProperty(ref _transferAreaSearchText, value))
-                {
-                    ReplaceItems(FilteredTransferAreas, AreaSelectionOptions.Filter(TransferAreas, value));
-
-                    var exactMatch = AreaSelectionOptions.Flatten(TransferAreas)
-                        .FirstOrDefault(area => area.IsSelectable && string.Equals(area.DisplayName, value, StringComparison.CurrentCultureIgnoreCase));
-                    if (exactMatch != null && !string.Equals(_transferAreaName, exactMatch.FilterValue, StringComparison.Ordinal))
-                    {
-                        _transferAreaName = exactMatch.FilterValue;
-                        OnPropertyChanged(nameof(TransferAreaName));
-                        OnPropertyChanged(nameof(TransferAreaDisplayName));
-                    }
-                }
-            }
-        }
-
         public string TransferAreaName
         {
             get => _transferAreaName;
-            set
-            {
-                if (!SetProperty(ref _transferAreaName, value))
-                {
-                    return;
-                }
-
-                if (!string.Equals(_transferAreaSearchText, value, StringComparison.Ordinal))
-                {
-                    TransferAreaSearchText = value;
-                }
-
-                OnPropertyChanged(nameof(TransferAreaDisplayName));
-            }
+            set => SetProperty(ref _transferAreaName, value);
         }
 
-        public string TransferAreaDisplayName => string.IsNullOrWhiteSpace(TransferAreaName)
-            ? "Chọn địa bàn"
-            : AreaSelectionOptions.GetDisplayName(TransferAreas, TransferAreaName);
         public bool CanUpdateProcessing => SelectedProcessingDetail != null && SelectedProcessingDetail.Status != RecordStatuses.ResubmittedResolved && AuthContext.CanEditRecord(SelectedProcessingDetail.ProcessorName);
 
         public bool CanChangeProcessor => AuthContext.IsAdmin;
@@ -741,7 +741,6 @@ namespace QuanLyHoSo.ViewModels
             ResubmissionNote = string.Empty;
             DocumentTransferNumber = string.Empty;
             DocumentTransferDate = null;
-            DocumentComplaintDate = null;
             DocumentReview = string.Empty;
             DocumentProposal = string.Empty;
             DocumentCommanderApproverName = string.Empty;
@@ -763,8 +762,7 @@ namespace QuanLyHoSo.ViewModels
                 ? SelectedProcessingDetail.ProcessorName
                 : AuthContext.CurrentDisplayName;
             ProcessingContent = string.Empty;
-            TransferAreaName = SelectedProcessingDetail.AreaName;
-            TransferAreaSearchText = SelectedProcessingDetail.AreaName;
+            TransferAreaName = string.Empty;
             LoadProcessingAttachments(SelectedProcessingDetail);
             ResubmissionNote = string.IsNullOrWhiteSpace(viaResubmissionCode)
                 ? string.Empty
@@ -830,9 +828,11 @@ namespace QuanLyHoSo.ViewModels
         {
             var details = DocumentOptions;
 
+            details.SelectedTemplates = DocumentChoices.Where(c => c.Selected).Select(c => c.FileName).ToArray();
             details.TransferNumber = DocumentTransferNumber;
             details.TransferDate = DocumentTransferDate;
-            details.ComplaintDate = DocumentComplaintDate;
+            DocumentChoices[4].Fields.Items = GuidanceRows.ToArray();
+            details.Forms = DocumentChoices.Skip(1).Where(c => c.Selected).ToDictionary(c => c.FileName, c => c.Fields);
             details.Review = DocumentReview;
             details.Proposal = DocumentProposal;
             details.CommanderApproverName = DocumentCommanderApproverName;
@@ -897,7 +897,7 @@ namespace QuanLyHoSo.ViewModels
             var recordCode = SelectedProcessingDetail.RecordCode;
             var generateInitialResultDocuments = documentDetails != null || (ShouldOfferInitialResultDocuments()
                 && MessageBox.Show(
-                    "Bạn có muốn tạo bộ 5 mẫu M01–M05 không? Các file đã có sẽ được giữ nguyên.",
+                    "Bạn có muốn chọn tài liệu xử lý đơn để tạo không? Các file đã có sẽ được giữ nguyên.",
                     "Tạo tài liệu kết quả xử lý ban đầu",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question) == MessageBoxResult.Yes);
@@ -910,6 +910,7 @@ namespace QuanLyHoSo.ViewModels
                     if (preview == null) throw new InvalidOperationException("Không tìm thấy thông tin hồ sơ để xem trước.");
                     DocumentPreviewRecord = preview;
                     DocumentOptions = new InitialResultDocumentDetails();
+                    PrepareDocumentChoices();
 
                     DocumentReview = string.Empty;
                     DocumentProposal = string.Empty;
@@ -932,7 +933,7 @@ namespace QuanLyHoSo.ViewModels
             var attachmentsToSave = Attachments.ToList();
             var selectedStatus = ProcessingStatus;
             var selectedTransferArea = string.Equals(selectedStatus, "Chuyển cơ quan khác", StringComparison.Ordinal)
-                ? TransferAreaName
+                ? TransferAreaName?.Trim()
                 : null;
             try
             {
@@ -1274,8 +1275,7 @@ namespace QuanLyHoSo.ViewModels
             ProcessingProcessorName = AuthContext.IsAdmin
                 ? SelectedProcessingDetail.ProcessorName
                 : AuthContext.CurrentDisplayName;
-            TransferAreaName = SelectedProcessingDetail.AreaName;
-            TransferAreaSearchText = SelectedProcessingDetail.AreaName;
+            TransferAreaName = string.Empty;
             LoadProcessingAttachments(SelectedProcessingDetail);
         }
 

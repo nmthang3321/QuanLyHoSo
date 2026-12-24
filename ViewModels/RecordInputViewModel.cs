@@ -61,8 +61,6 @@ namespace QuanLyHoSo.ViewModels
             && string.IsNullOrWhiteSpace(SelectedSenderRecord.OriginalRecordCode);
         public string ResubmissionAvailability => SelectedSenderRecord == null ? "Chọn hồ sơ để liên kết gửi lại."
             : !string.IsNullOrEmpty(SelectedSenderRecord.OriginalRecordCode) ? "Đây là hồ sơ gửi lại. Hãy chọn hồ sơ gốc."
-            : !SelectedSenderRecord.IsConfirmedSender ? "Trùng tên người gửi nhưng chưa xác thực (thiếu hoặc khác số điện thoại/địa chỉ). Hãy nhập đúng số điện thoại của hồ sơ trước rồi lưu lại để xác thực."
-            : !SelectedSenderRecord.IsSameCase ? "Hồ sơ được chọn không khớp địa bàn đã nhập. Hãy đối chiếu lại thông tin."
             : SelectedSenderRecord.Status != "Đã giải quyết" ? "Hồ sơ gốc chưa giải quyết; có thể lưu gửi lại và tiếp tục xử lý trên hồ sơ gốc."
             : "Có thể lưu gửi lại hồ sơ này. Vui lòng ghi lý do xác nhận.";
         public ICommand CloseSenderHistoryCommand { get; }
@@ -155,8 +153,8 @@ namespace QuanLyHoSo.ViewModels
             private set => SetProperty(ref _hasPotentialDuplicate, value);
         }
         public string DuplicateSenderNotice => string.IsNullOrWhiteSpace(_selectedResubmissionOriginalCode)
-            ? "Người gửi này đã có hồ sơ trên hệ thống."
-            : $"Đã chọn lưu là hồ sơ gửi lại của {_selectedResubmissionOriginalCode}.";
+            ? "Có hồ sơ trùng tên người gửi."
+            : $"Đã chọn lưu là Hồ sơ trùng của {_selectedResubmissionOriginalCode}.";
         public bool CanWrite => CanSave;
         public bool CanCreateRecord => AuthContext.CanCreateRecord;
         public bool CanSave => IsEditingExistingRecord ? AuthContext.CanWrite : AuthContext.CanCreateRecord;
@@ -239,11 +237,8 @@ namespace QuanLyHoSo.ViewModels
         private void RestartSenderHistoryCheck()
         {
             _senderHistoryCheckTimer?.Stop();
+            if (!IsEditingExistingRecord && !string.IsNullOrEmpty(_selectedResubmissionOriginalCode)) return;
             HasPotentialDuplicate = false;
-            _selectedResubmissionOriginalCode = null;
-            _selectedResubmissionReason = null;
-            OnPropertyChanged(nameof(DuplicateSenderNotice));
-
             if (!IsEditingExistingRecord
                 && !string.IsNullOrWhiteSpace(SenderName))
             {
@@ -254,6 +249,7 @@ namespace QuanLyHoSo.ViewModels
         public void RefreshPotentialDuplicateCheck()
         {
             _senderHistoryCheckTimer?.Stop();
+            if (!IsEditingExistingRecord && !string.IsNullOrEmpty(_selectedResubmissionOriginalCode)) return;
             if (IsEditingExistingRecord
                 || string.IsNullOrWhiteSpace(SenderName))
             {
@@ -263,12 +259,7 @@ namespace QuanLyHoSo.ViewModels
 
             try
             {
-                var records = _dataService.GetSenderRecords(new RecordFormDraft
-                {
-                    SenderName = SenderName,
-                    SenderPhone = SenderPhone,
-                    AreaName = AreaName
-                });
+                var records = _dataService.GetSenderRecords(new RecordFormDraft { SenderName = SenderName });
                 HasPotentialDuplicate = records.Count > 0;
             }
             catch (Exception ex)
@@ -289,7 +280,7 @@ namespace QuanLyHoSo.ViewModels
         public string SenderPhone
         {
             get => _senderPhone;
-            set { if (SetProperty(ref _senderPhone, value)) RestartSenderHistoryCheck(); }
+            set => SetProperty(ref _senderPhone, value);
         }
         public string ContactAddress { get; set; }
         public string IncidentAddress { get; set; }
@@ -318,6 +309,9 @@ namespace QuanLyHoSo.ViewModels
         private void LoadRecord(RecordFormDraft record)
         {
             _editableAttachmentPaths.Clear();
+            _selectedResubmissionOriginalCode = null;
+            _selectedResubmissionReason = null;
+            HasPotentialDuplicate = false;
             _editingRecordCode = record.RecordCode;
             RecordCode = record.RecordCode;
             ReceivedDate = record.ReceivedDate;
@@ -525,7 +519,7 @@ namespace QuanLyHoSo.ViewModels
 
         private bool OpenSenderHistory(RecordFormDraft draft)
         {
-            var history = _dataService.GetSenderRecords(draft);
+            var history = _dataService.GetSenderRecords(new RecordFormDraft { SenderName = draft.SenderName });
             if (history.Count == 0) return false;
             _pendingDraft = draft;
             SenderRecords.Clear();
@@ -540,7 +534,7 @@ namespace QuanLyHoSo.ViewModels
 
         private void OpenDetectedSenderHistory()
         {
-            if (!OpenSenderHistory(BuildDraft()))
+            if (!OpenSenderHistory(BuildDraft()) && string.IsNullOrEmpty(_selectedResubmissionOriginalCode))
             {
                 HasPotentialDuplicate = false;
             }
@@ -567,10 +561,57 @@ namespace QuanLyHoSo.ViewModels
                 SenderHistoryError = "Vui lòng ghi lý do xác nhận hồ sơ gửi lại.";
                 return;
             }
-            _selectedResubmissionOriginalCode = SelectedSenderRecord.RecordCode;
+            var code = SelectedSenderRecord.RecordCode;
+            RecordFormDraft original;
+            try
+            {
+                original = _dataService.GetRecordForm(code);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Records", "LoadResubmissionOriginal", ex, "Failed to load original record.", code);
+                SenderHistoryError = "Không tải được hồ sơ gốc. Vui lòng thử lại.";
+                return;
+            }
+            if (original == null || original.RecordCode != code || !string.IsNullOrEmpty(original.OriginalRecordCode))
+            {
+                SenderHistoryError = "Hồ sơ gốc không còn khả dụng. Vui lòng chọn lại.";
+                return;
+            }
+
+            FillFromOriginal(original);
+            // Autofill may have scheduled another name lookup.
+            _senderHistoryCheckTimer?.Stop();
+            HasPotentialDuplicate = true;
+            _selectedResubmissionOriginalCode = code;
             _selectedResubmissionReason = ResubmissionReason.Trim();
             OnPropertyChanged(nameof(DuplicateSenderNotice));
             CloseSenderHistory();
+        }
+
+        private void FillFromOriginal(RecordFormDraft original)
+        {
+            if (!string.IsNullOrWhiteSpace(original.SenderName)) SenderName = original.SenderName;
+            if (!string.IsNullOrWhiteSpace(original.SenderPhone)) SenderPhone = original.SenderPhone;
+            if (!string.IsNullOrWhiteSpace(original.ContactAddress)) ContactAddress = original.ContactAddress;
+            if (!string.IsNullOrWhiteSpace(original.AreaName)) AreaName = original.AreaName;
+            if (!string.IsNullOrWhiteSpace(original.IncidentAddress)) IncidentAddress = original.IncidentAddress;
+            if (!string.IsNullOrWhiteSpace(original.Content)) Content = original.Content;
+            if (!string.IsNullOrWhiteSpace(original.CaseType)) CaseType = original.CaseType;
+            if (!string.IsNullOrWhiteSpace(original.ContentGroup)) ContentGroup = original.ContentGroup;
+            if (!string.IsNullOrWhiteSpace(original.Field)) Field = original.Field;
+            if (!string.IsNullOrWhiteSpace(original.RelatedPerson)) RelatedPerson = original.RelatedPerson;
+            if (!string.IsNullOrWhiteSpace(original.ExpectedHandlingMethod)) ExpectedHandlingMethod = original.ExpectedHandlingMethod;
+            if (!string.IsNullOrWhiteSpace(original.SenderExpectedHandlingMethod)) SenderExpectedHandlingMethod = original.SenderExpectedHandlingMethod;
+            if (!string.IsNullOrWhiteSpace(original.SeverityLevel)) SeverityLevel = original.SeverityLevel;
+            if (!string.IsNullOrWhiteSpace(original.Note)) Note = original.Note;
+            if (!string.IsNullOrWhiteSpace(original.AdditionalNote)) AdditionalNote = original.AdditionalNote;
+            if (!string.IsNullOrWhiteSpace(original.ExpectedResultDate))
+            {
+                SelectedExpectedResultDate = ParseDisplayDate(original.ExpectedResultDate);
+                ExpectedResultDate = original.ExpectedResultDate;
+            }
+            RaiseFormPropertyChanges();
         }
 
         private void DeleteCurrentRecord()
@@ -1014,7 +1055,6 @@ namespace QuanLyHoSo.ViewModels
                 }
 
                 OnPropertyChanged(nameof(AreaDisplayName));
-                RestartSenderHistoryCheck();
             }
         }
 
@@ -1041,7 +1081,6 @@ namespace QuanLyHoSo.ViewModels
                     _areaName = exactMatch.FilterValue;
                     OnPropertyChanged(nameof(AreaName));
                     OnPropertyChanged(nameof(AreaDisplayName));
-                    RestartSenderHistoryCheck();
                 }
             }
         }

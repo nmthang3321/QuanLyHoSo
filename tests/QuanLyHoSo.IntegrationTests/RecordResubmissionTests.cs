@@ -13,6 +13,26 @@ namespace QuanLyHoSo.IntegrationTests
     public sealed class RecordResubmissionTests
     {
         [Fact]
+        public void ConfirmedOriginalWithoutArea_ShouldAllowCompletingRequiredArea()
+        {
+            using var db = new TestDatabase();
+            var original = db.NewRecord("legacy-area");
+            original.AreaName = "";
+            var root = db.Service.SaveRecordForm(original);
+            var repeat = db.NewRecord("legacy-area");
+            repeat.OriginalRecordCode = root;
+            repeat.ResubmissionReason = "Cùng vụ việc";
+            repeat.AreaName = "Xã An Phú";
+            repeat.SenderName = "Tên đã sửa sau khi xác nhận";
+            repeat.SenderPhone = "0999000111";
+            var saved = db.Service.GetRecordForm(db.Service.SaveRecordForm(repeat));
+            Assert.Equal(root, saved.OriginalRecordCode);
+            Assert.Equal(RecordStatuses.ResubmittedResolved, saved.Status);
+            Assert.Equal(repeat.AreaName, saved.AreaName);
+            Assert.Empty(db.Service.GetRecordForm(root).AreaName);
+        }
+
+        [Fact]
         [Trait("Category", "Smoke")]
         [Trait("Category", "Regression")]
         public void RecordDetail_ShouldShowOnlyItsOriginalAndResubmissionsNotIndependentIntakes()
@@ -143,7 +163,6 @@ namespace QuanLyHoSo.IntegrationTests
 
         [Theory]
         [InlineData("deleted")]
-        [InlineData("wrong-sender")]
         [InlineData("no-reason")]
         [Trait("Category", "Regression")]
         [Trait("Category", "Negative")]
@@ -156,7 +175,6 @@ namespace QuanLyHoSo.IntegrationTests
             var repeat = db.NewRecord("invalid");
             repeat.OriginalRecordCode = code;
             repeat.ResubmissionReason = "Cùng vụ việc";
-            if (scenario == "wrong-sender") repeat.SenderPhone = "0909999999";
             if (scenario == "no-reason") repeat.ResubmissionReason = " ";
             var before = db.Service.CountRecords();
             Assert.Throws<InvalidOperationException>(() => db.Service.SaveRecordForm(repeat));
@@ -165,7 +183,7 @@ namespace QuanLyHoSo.IntegrationTests
 
         [Fact]
         [Trait("Category", "Regression")]
-        public void SameNameWithDifferentEnteredPhone_ShouldNotMatchAndNewCaseShouldRemainOpen()
+        public void SameNameWithDifferentEnteredPhone_ShouldMatchAndNewCaseShouldRemainOpen()
         {
             using var db = new TestDatabase();
             var draft = db.NewRecord("identity");
@@ -173,7 +191,8 @@ namespace QuanLyHoSo.IntegrationTests
             Resolve(db, firstCode);
             var other = db.NewRecord("identity");
             other.SenderPhone = "0909999999";
-            Assert.Empty(db.Service.GetSenderRecords(other));
+            other.AreaName = "Xã khác";
+            Assert.True(Assert.Single(db.Service.GetSenderRecords(other)).CanLinkAsResubmission);
             var newCase = db.NewRecord("identity");
             newCase.Content = "Tình tiết mới, cần xử lý riêng";
             var code = db.Service.SaveRecordForm(newCase);
@@ -237,7 +256,9 @@ namespace QuanLyHoSo.IntegrationTests
             Assert.Equal(originalCode, db.Service.GetRecordForm(code).OriginalRecordCode);
             Assert.Equal("Bổ sung ghi chú", db.Service.GetRecordForm(code).Note);
             edit.SenderPhone = "0909999999";
-            Assert.Throws<InvalidOperationException>(() => db.Service.SaveRecordForm(edit, code));
+            edit.SenderName = "Tên cập nhật";
+            db.Service.SaveRecordForm(edit, code);
+            Assert.Equal("Hồ sơ trùng", db.Service.GetRecordForm(code).StatusDisplay);
             Assert.Throws<InvalidOperationException>(() => db.Service.DeleteRecord(originalCode));
             db.Service.UpdateProcessingRecord(originalCode, "Đang xác minh", DateTime.Now, "Integration Admin", "Mở lại xử lý theo hồ sơ gửi lại.", "", "", Array.Empty<AttachmentDraft>());
             Assert.Equal("Đang xác minh", db.Service.GetRecordForm(originalCode).Status);
@@ -340,9 +361,13 @@ namespace QuanLyHoSo.IntegrationTests
                 var repeat = db.NewRecord("lan");
                 repeat.OriginalRecordCode = code;
                 repeat.ResubmissionReason = "Đã đối chiếu";
-                Assert.Single(client.Call<SenderRecordHistory[]>("records/sender-history", repeat));
+                repeat.AreaName = "Xã An Phú";
+                repeat.SenderPhone = "0999000111";
+                Assert.True(Assert.Single(client.Call<SenderRecordHistory[]>("records/sender-history", repeat)).CanLinkAsResubmission);
+                repeat.SenderName = "Tên đã chỉnh sau khi chọn";
                 var saved = client.Call<string>("records/save-resubmission", new SaveRecordFormRequest { Record = repeat });
                 var detail = client.Call<RecordFormDraft>("records/detail", new RecordCodeRequest { RecordCode = saved });
+                Assert.Equal("Hồ sơ trùng", detail.StatusDisplay);
                 Assert.Equal(RecordStatuses.ResubmittedResolved, detail.Status);
                 Assert.Equal(code, detail.OriginalRecordCode);
                 Assert.Equal(2, detail.SenderHistory.Count);

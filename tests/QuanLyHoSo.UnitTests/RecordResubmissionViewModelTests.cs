@@ -27,6 +27,7 @@ namespace QuanLyHoSo.UnitTests
             service.Setup(x => x.SaveRecordForm(It.IsAny<RecordFormDraft>(), null))
                 .Callback<RecordFormDraft, string>((draft, code) => saved = draft).Returns("new-repeat");
             using var vm = NewFilledForm(service);
+            vm.AreaName = null;
             vm.RefreshPotentialDuplicateCheck();
             Assert.True(vm.HasPotentialDuplicate);
             vm.OpenDetectedSenderHistoryCommand.Execute(null);
@@ -40,7 +41,20 @@ namespace QuanLyHoSo.UnitTests
             Assert.Null(saved);
             Assert.False(vm.IsSenderHistoryOpen);
             Assert.Contains("original", vm.DuplicateSenderNotice);
+            Assert.Equal("Mã hồ sơ kiểm thử", vm.RecordCode);
+            Assert.Equal("13/09/2026", vm.ReceivedDate);
+            Assert.Equal("Trực tiếp", vm.ReceiveSource);
+            Assert.Equal("Test Admin", vm.ReceiverName);
+            Assert.Equal("Nội dung gốc", vm.Content);
+            Assert.Equal("0909 123 456", vm.SenderPhone);
+            Assert.Equal("Đường Trần Hưng Đạo", vm.IncidentAddress);
+            Assert.Equal(new DateTime(2026, 10, 15), vm.SelectedExpectedResultDate);
+            Assert.Empty(vm.Attachments);
+            vm.AreaName = "Xã An Phú";
+            Assert.Contains("original", vm.DuplicateSenderNotice);
             vm.SaveCommand.Execute(null);
+            Assert.Equal("Xã An Phú", saved.AreaName);
+            Assert.Equal("Nội dung gốc", saved.Content);
             Assert.Equal("original", saved.OriginalRecordCode);
             Assert.Equal("Cùng vụ việc, đã đối chiếu", saved.ResubmissionReason);
             Assert.Equal("Test Admin", saved.ReceiverName);
@@ -100,12 +114,14 @@ namespace QuanLyHoSo.UnitTests
         [Fact]
         [Trait("Category", "Unit")]
         [Trait("Category", "Regression")]
-        public void ChangingDuplicateKey_ShouldImmediatelyHideWarningAndClearStagedLink()
+        public void ChangingIntakeFields_ShouldKeepConfirmedLink()
         {
             using var authScope = QuanLyHoSo.Infrastructure.Security.AuthContext.BeginRequestScope(new AppUser
                 { Id = 1, UserName = "test-admin", DisplayName = "Test Admin", Role = UserRoles.Admin, IsActive = true });
             var service = NewService();
             var original = new SenderRecordHistory { RecordCode = "original", Status = "Đang xác minh", IsSameCase = true };
+            service.Setup(x => x.GetRecordForm("original")).Returns(new RecordFormDraft
+                { RecordCode = "original", AreaName = "Phường Long Xuyên" });
             service.Setup(x => x.GetSenderRecords(It.IsAny<RecordFormDraft>())).Returns(new[] { original });
             using var vm = NewFilledForm(service);
             vm.RefreshPotentialDuplicateCheck();
@@ -116,8 +132,11 @@ namespace QuanLyHoSo.UnitTests
 
             vm.AreaName = "Phường Mỹ Thới";
 
-            Assert.False(vm.HasPotentialDuplicate);
-            Assert.DoesNotContain("original", vm.DuplicateSenderNotice);
+            vm.SenderPhone = "0999000111";
+            vm.SenderName = "Tên mới";
+            vm.RefreshPotentialDuplicateCheck();
+            Assert.True(vm.HasPotentialDuplicate);
+            Assert.Contains("original", vm.DuplicateSenderNotice);
         }
 
         [Fact]
@@ -167,9 +186,9 @@ namespace QuanLyHoSo.UnitTests
             vm.RefreshPotentialDuplicateCheck();
             Assert.True(vm.HasPotentialDuplicate);
             service.Verify(x => x.GetSenderRecords(It.Is<RecordFormDraft>(draft =>
-                draft.SenderPhone == string.Empty
+                draft.SenderPhone == null
                 && draft.SenderName == "Nguyễn Văn An"
-                && draft.AreaName == "Phường Long Xuyên")), Times.Once);
+                && draft.AreaName == null)), Times.Once);
         }
 
         [Fact]
@@ -192,8 +211,8 @@ namespace QuanLyHoSo.UnitTests
             Assert.True(vm.HasPotentialDuplicate);
             service.Verify(x => x.GetSenderRecords(It.Is<RecordFormDraft>(draft =>
                 draft.SenderName == "Nguyễn Văn An"
-                && draft.AreaName == string.Empty
-                && draft.SenderPhone == string.Empty)), Times.Once);
+                && draft.AreaName == null
+                && draft.SenderPhone == null)), Times.Once);
         }
 
         [Fact]
@@ -214,6 +233,12 @@ namespace QuanLyHoSo.UnitTests
         private static Mock<IApplicationDataService> NewService()
         {
             var service = new Mock<IApplicationDataService>();
+            service.Setup(x => x.GetRecordForm("original")).Returns(new RecordFormDraft
+            {
+                RecordCode = "original", ReceivedDate = "01/09/2026", ReceiveSource = "Bưu điện",
+                ReceiverName = "Other", Content = "Nội dung gốc", SenderPhone = "0909 123 456",
+                ExpectedResultDate = "15/10/2026", Attachments = new[] { new AttachmentDraft() }
+            });
             service.Setup(x => x.GetCatalogValues(It.IsAny<string>(), It.IsAny<bool>())).Returns(Array.Empty<string>());
             service.Setup(x => x.GetProcessorNames(It.IsAny<bool>())).Returns(Array.Empty<string>());
             service.Setup(x => x.GetAreaNames(It.IsAny<bool>())).Returns(Array.Empty<string>());

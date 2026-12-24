@@ -7,7 +7,7 @@
             <RowDefinition Height="Auto"/><RowDefinition Height="2*"/>
             <RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TextBlock Text="Chọn hồ sơ để đối chiếu nội dung và lịch sử xử lý trước khi xác nhận là hồ sơ gửi lại."
+        <TextBlock Text="Chọn hồ sơ để đối chiếu nội dung và lịch sử xử lý trước khi xác nhận là hồ sơ trùng."
                    TextWrapping="Wrap" Margin="0,0,0,12"/>
         <DataGrid x:Name="HistoryGrid" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="False"
                   GridLinesVisibility="All" VerticalGridLinesBrush="#ECF1F8"
@@ -76,7 +76,7 @@
                     Command="{Binding SaveResubmissionCommand}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" Foreground="White" />
-                    <TextBlock Text="Xác nhận hồ sơ gửi lại" Foreground="White" />
+                    <TextBlock Text="Xác nhận hồ sơ trùng" Foreground="White" />
                 </StackPanel>
             </Button>
         </StackPanel>

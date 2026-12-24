@@ -15,14 +15,7 @@ namespace QuanLyHoSo.Infrastructure.Documents
     public static class InitialResultDocumentGenerator
     {
         private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-        public static IReadOnlyList<string> Templates { get; } = Array.AsReadOnly(new[]
-        {
-            InitialResultDocumentDetails.ProposalFile,
-            "176_M02_PHIẾU CHUYỂN ĐƠN.docx",
-            "176_M03_THÔNG BÁO.docx",
-            "176_M04_PHIẾU HƯỚNG DẪN.docx",
-            "176_M05_PHIẾU HƯỚNG DẪN ĐƠN NHIỀU NỘI DUNG.docx"
-        });
+        public static IReadOnlyList<string> Templates => InitialResultDocumentDetails.Templates;
 
         public static bool HasDocument(IEnumerable<AttachmentDraft> attachments, string documentFileName)
         {
@@ -59,6 +52,7 @@ namespace QuanLyHoSo.Infrastructure.Documents
             var generated = new List<AttachmentDraft>();
             foreach (var name in Templates)
             {
+                if (documentDetails != null && !documentDetails.Includes(name)) continue;
                 if (HasDocument(existingAttachments ?? record.Attachments, name)) continue;
                 var source = Path.Combine(templateRoot, name);
                 if (!File.Exists(source)) throw new FileNotFoundException("Thiếu mẫu " + name, source);
@@ -71,7 +65,7 @@ namespace QuanLyHoSo.Infrastructure.Documents
                     var entry = zip.GetEntry("word/document.xml") ?? throw new InvalidDataException(name);
                     XDocument doc;
                     using (var input = entry.Open()) doc = XDocument.Load(input, LoadOptions.PreserveWhitespace);
-                    Fill(doc, name, record, NormalizeDate(processingDate), documentDetails ?? new InitialResultDocumentDetails());
+                    Fill(doc, name, record, NormalizeDate(processingDate), documentDetails?.FieldsFor(name) ?? new DocumentFormFields());
                     using var output = entry.Open();
                     output.SetLength(0);
                     doc.Save(output, SaveOptions.DisableFormatting);
@@ -146,10 +140,10 @@ namespace QuanLyHoSo.Infrastructure.Documents
         {
             if (string.IsNullOrWhiteSpace(name)) return;
             p.Add(new XElement(W + "r", new XElement(W + "br"), new XElement(W + "br"),
-                new XElement(W + "t", name.Trim())));
+                new XElement(W + "br"), new XElement(W + "br"), new XElement(W + "t", name.Trim())));
         }
 
-        private static void Fill(XDocument doc, string file, RecordFormDraft r, string date, InitialResultDocumentDetails d)
+        private static void Fill(XDocument doc, string file, RecordFormDraft r, string date, DocumentFormFields d)
         {
             var paragraphs = doc.Descendants(W + "p").ToList();
             XElement Find(string label) => paragraphs.Single(p => Text(p).TrimStart().StartsWith(label, StringComparison.Ordinal));
@@ -187,7 +181,7 @@ namespace QuanLyHoSo.Infrastructure.Documents
                 if (file.StartsWith("176_M02_", StringComparison.Ordinal))
                 {
                     FillDots(number, d.OutgoingNumber);
-                    FillDots(greeting, " " + d.Destination);
+                    FillDots(greeting, " " + (d.Recipient ?? d.Destination));
                     FillDots(received, type, complaint);
                     FillLine(Find("Đơn ghi tên"), sender);
                     FillLine(Find("Địa chỉ"), address);
@@ -204,9 +198,17 @@ namespace QuanLyHoSo.Infrastructure.Documents
                     {
                         FillDots(number, d.GuidanceNumber);
                         FillDots(received, sender, complaint);
-                        var rows = paragraphs.Where(p => Text(p).StartsWith("- Nội dung")).ToArray();
-                        if (rows.Length != 2) throw new InvalidDataException("M05 phải có hai dòng nội dung.");
-                        for (int i = 0; i < rows.Length; i++)
+                        var rows = paragraphs.Where(p => Text(p).StartsWith("- Nội dung")).ToList();
+                        if (rows.Count != 2) throw new InvalidDataException("Không nhận diện được dòng nội dung M05.");
+                        // Keep the footnoted final row last. Repeat the plain row before it.
+                        while (rows.Count < (d.Items?.Length ?? 0))
+                        {
+                            var extra = new XElement(rows[0]);
+                            extra.Attributes().Where(a => a.Name.LocalName == "paraId" || a.Name.LocalName == "textId").Remove();
+                            rows[rows.Count - 1].AddBeforeSelf(extra);
+                            rows.Insert(rows.Count - 1, extra);
+                        }
+                        for (int i = 0; i < rows.Count; i++)
                         {
                             var item = d.Items?.ElementAtOrDefault(i);
                             if (item == null) continue;

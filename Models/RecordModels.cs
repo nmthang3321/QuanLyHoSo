@@ -40,7 +40,7 @@ namespace QuanLyHoSo.Models
     {
         public static string GetDisplay(string status)
         {
-            return status == RecordStatuses.ResubmittedResolved ? "Hồ sơ gửi lại" : status;
+            return status == RecordStatuses.ResubmittedResolved ? "Hồ sơ trùng" : status;
         }
     }
 

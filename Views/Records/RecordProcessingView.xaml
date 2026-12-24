@@ -92,7 +92,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid PreviewMouseDown="RootGrid_PreviewMouseDown">
+    <Grid>
         <ScrollViewer x:Name="ProcessingQueueScrollViewer"
                       VerticalScrollBarVisibility="Auto">
             <ScrollViewer.Style>
@@ -499,8 +499,7 @@
             </Grid.RowDefinitions>
             <ScrollViewer x:Name="ProcessingDetailScrollViewer"
                           Grid.Row="0"
-                          VerticalScrollBarVisibility="Auto"
-                          ScrollChanged="ProcessingDetailScrollViewer_ScrollChanged">
+                          VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <Grid Margin="0,0,0,18">
                     <StackPanel>
@@ -919,30 +918,7 @@
                             </Grid>
                             <StackPanel Margin="0,0,0,12">
                                 <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Cơ quan chuyển đến" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                                <Button x:Name="TransferAreaDropDownButton"
-                                        Click="TransferAreaDropDownButton_Click"
-                                        HorizontalContentAlignment="Stretch"
-                                        Height="34"
-                                        Padding="10,0"
-                                        BorderBrush="{StaticResource LineBrush}"
-                                        Background="White">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="18" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding TransferAreaDisplayName}"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="&#xE70D;"
-                                                   FontFamily="Segoe MDL2 Assets"
-                                                   FontSize="10"
-                                                   Foreground="{StaticResource MutedTextBrush}"
-                                                   HorizontalAlignment="Right"
-                                                   VerticalAlignment="Center" />
-                                    </Grid>
-                                </Button>
+                                <TextBox Text="{Binding TransferAreaName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
                                         <Setter Property="Visibility" Value="Collapsed" />
@@ -1079,46 +1055,6 @@
             </Border>
         </Grid>
 
-        <Canvas x:Name="TransferAreaOverlayCanvas"
-                Background="Transparent"
-                IsHitTestVisible="False"
-                Panel.ZIndex="999">
-            <Border x:Name="TransferAreaPanel"
-                    Visibility="Collapsed"
-                    IsHitTestVisible="True"
-                    Background="White"
-                    BorderBrush="{StaticResource LineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    MaxHeight="420">
-                <StackPanel>
-                    <Grid Margin="8,8,8,6">
-                        <TextBox x:Name="TransferAreaSearchBox"
-                                 TextChanged="TransferAreaSearchBox_TextChanged"
-                                 Padding="26,6,8,6"
-                                 FontSize="13"
-                                 BorderBrush="{StaticResource LineBrush}"
-                                 Background="White" />
-                        <TextBlock Text="&#xE721;"
-                                   FontFamily="Segoe MDL2 Assets"
-                                   FontSize="13"
-                                   Foreground="{StaticResource MutedTextBrush}"
-                                   Margin="8,0,0,0"
-                                   VerticalAlignment="Center"
-                                   IsHitTestVisible="False" />
-                        <TextBlock x:Name="TransferAreaSearchHint"
-                                   Text="Tìm địa bàn..."
-                                   Foreground="{StaticResource MutedTextBrush}"
-                                   Margin="26,0,0,0"
-                                   VerticalAlignment="Center"
-                                   IsHitTestVisible="False" />
-                    </Grid>
-                    <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="TransferAreaItemsControl" />
-                    </ScrollViewer>
-                </StackPanel>
-            </Border>
-        </Canvas>
 
         <Grid Background="#9906164A"
               Panel.ZIndex="1000"
@@ -1288,101 +1224,162 @@
                     </Grid.RowDefinitions>
                     <StackPanel>
                     <TextBlock Text="TẠO TÀI LIỆU XỬ LÝ ĐƠN" Style="{StaticResource SectionTitleText}" />
-                    <TextBlock Text="Tạo đủ 5 mẫu M01–M05 và giữ nguyên các file đã có. Thông tin chung chỉ cần nhập một lần."
+                    <TextBlock Text="Chọn một hoặc nhiều mẫu cần tạo. Các tài liệu đã có được giữ nguyên."
                                TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,8,0,18" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,12,0">
-
-                    <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Ngày đề đơn" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                    <DatePicker SelectedDate="{Binding DocumentComplaintDate, UpdateSourceTrigger=PropertyChanged}"
-                                Language="vi-VN" Margin="0,0,0,12" AutomationProperties.Name="Ngày đề đơn" />
-                    <Expander Header="Thông tin phiếu đề xuất và hồ sơ" IsExpanded="True">
-                    <StackPanel Margin="0,10,0,0">
-                    <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Phiếu chuyển đơn đến số (lưu vào hồ sơ)" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                    <TextBox Text="{Binding DocumentTransferNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12"
-                             AutomationProperties.Name="Phiếu chuyển đơn số" />
-                    <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Ngày phiếu chuyển đơn" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                    <DatePicker SelectedDate="{Binding DocumentTransferDate, UpdateSourceTrigger=PropertyChanged}"
-                                Language="vi-VN" Margin="0,0,0,12" AutomationProperties.Name="Ngày phiếu chuyển đơn" />
-                    <Border Background="#F5F8FC" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4" Padding="14" Margin="0,4,0,0">
-                        <StackPanel>
-                            <TextBlock Text="NỘI DUNG ĐIỀN VÀO PHIẾU" FontWeight="SemiBold" Margin="0,0,0,4" />
-                            <TextBlock Text="Thông tin hồ sơ được dùng để tham khảo khi nhập nội dung phiếu." Style="{StaticResource MutedText}" Margin="0,0,0,12" />
-                            <TextBlock Text="Đơn ghi tên" Style="{StaticResource FieldLabelText}" />
-                            <TextBox Text="{Binding DocumentPreviewRecord.SenderName, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,12" />
-                            <TextBlock Text="Địa chỉ liên hệ" Style="{StaticResource FieldLabelText}" />
-                            <TextBox Text="{Binding DocumentPreviewRecord.ContactAddress, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MinHeight="34" MaxHeight="100" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
-                            <TextBlock Text="Nguồn đơn" Style="{StaticResource FieldLabelText}" />
-                            <TextBox Text="{Binding DocumentPreviewRecord.ReceiveSource, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,12" />
-                            <TextBlock Text="Tóm tắt nội dung" Style="{StaticResource FieldLabelText}" />
-                            <TextBox Text="{Binding DocumentPreviewRecord.Content, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
-                            <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Nhận xét" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                            <TextBox Text="{Binding DocumentReview, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="True" MinHeight="120" MaxHeight="240" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
-                            <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Đề xuất" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                            <TextBox Text="{Binding DocumentProposal, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="True" MinHeight="120" MaxHeight="240" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,8,0">
-                                    <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Tên đội trưởng" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                                    <TextBox Text="{Binding DocumentCommanderApproverName, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                    <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Tên lãnh đạo duyệt" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
-                                    <TextBox Text="{Binding DocumentLeaderApproverName, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                    </StackPanel>
-                    </Expander>
-                    <StackPanel Margin="0,12,0,0">
-                        <TextBlock Text="M01 · Kính gửi" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Recipient, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M01 · Kết quả xử lý trước đó" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.PreviousResult, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M02 · Số trước /PC-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.OutgoingNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M02 · Ý kiến chỉ đạo" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Direction, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M03 · Số trước /TB-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.NoticeNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M04, M05 · Số trước /PHD-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.GuidanceNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M02–M05 · Cơ quan có thẩm quyền" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Destination, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M02–M05 · Căn cứ pháp luật" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.LegalBasis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M02–M05 · Họ tên, cấp bậc Chánh Văn phòng" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Signer, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M02–M05 · Lưu tại" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Archive, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="M05 · Hai nội dung theo mẫu" FontWeight="SemiBold" />
-                        <TextBlock Text="Mỗi nội dung dùng căn cứ và cơ quan chung, trừ khi bạn nhập thông tin riêng bên dưới." TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,10" />
-                        <TextBlock Text="Nội dung 1" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Items[0].Content, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <Expander Header="Căn cứ và cơ quan riêng cho nội dung 1" Margin="0,0,0,10">
+                        <ItemsControl ItemsSource="{Binding DocumentChoices}" Margin="0,0,0,12">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox Content="{Binding Label}" Margin="0,0,0,8"
+                                              IsEnabled="{Binding Available}"
+                                              IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Visibility="{Binding DocumentChoices[0].Selected, Converter={StaticResource BooleanToVisibilityConverter}}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Căn cứ pháp luật" Style="{StaticResource FieldLabelText}" />
-                                <TextBox Text="{Binding DocumentOptions.Items[0].Basis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                                <TextBlock Text="Cơ quan giải quyết" Style="{StaticResource FieldLabelText}" />
-                                <TextBox Text="{Binding DocumentOptions.Items[0].Agency, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding DocumentChoices[0].Label}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" />
+                                <TextBlock Text="Ngày đề đơn *" Style="{StaticResource FieldLabelText}" />
+                                <DatePicker SelectedDate="{Binding DocumentOptions.ComplaintDate, UpdateSourceTrigger=PropertyChanged}" Language="vi-VN" Margin="0,0,0,12" />
+                                <TextBlock Text="Kính gửi (nhấn Enter để thêm người nhận)" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentOptions.Recipient, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64" Height="Auto" VerticalContentAlignment="Top" />
+                                <TextBlock Text="Kết quả xử lý trước đó" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentOptions.PreviousResult, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64" Height="Auto" VerticalContentAlignment="Top" />
+                                <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Phiếu chuyển đơn đến số (lưu vào hồ sơ)" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
+                                <TextBox Text="{Binding DocumentTransferNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12"
+                                         AutomationProperties.Name="Phiếu chuyển đơn số" />
+                                <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Ngày phiếu chuyển đơn" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
+                                <DatePicker SelectedDate="{Binding DocumentTransferDate, UpdateSourceTrigger=PropertyChanged}"
+                                            Language="vi-VN" Margin="0,0,0,12" AutomationProperties.Name="Ngày phiếu chuyển đơn" />
+                                <Border Background="#F5F8FC" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4" Padding="14" Margin="0,4,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="NỘI DUNG ĐIỀN VÀO PHIẾU" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBlock Text="Thông tin hồ sơ được dùng để tham khảo khi nhập nội dung phiếu." Style="{StaticResource MutedText}" Margin="0,0,0,12" />
+                                        <TextBlock Text="Đơn ghi tên" Style="{StaticResource FieldLabelText}" />
+                                        <TextBox Text="{Binding DocumentPreviewRecord.SenderName, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,12" />
+                                        <TextBlock Text="Địa chỉ liên hệ" Style="{StaticResource FieldLabelText}" />
+                                        <TextBox Text="{Binding DocumentPreviewRecord.ContactAddress, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MinHeight="34" MaxHeight="100" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
+                                        <TextBlock Text="Nguồn đơn" Style="{StaticResource FieldLabelText}" />
+                                        <TextBox Text="{Binding DocumentPreviewRecord.ReceiveSource, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,12" />
+                                        <TextBlock Text="Tóm tắt nội dung" Style="{StaticResource FieldLabelText}" />
+                                        <TextBox Text="{Binding DocumentPreviewRecord.Content, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
+                                        <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Nhận xét" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
+                                        <TextBox Text="{Binding DocumentReview, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="True" MinHeight="120" MaxHeight="240" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
+                                        <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Đề xuất" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
+                                        <TextBox Text="{Binding DocumentProposal, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" AcceptsTab="True" MinHeight="120" MaxHeight="240" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Tên đội trưởng" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
+                                                <TextBox Text="{Binding DocumentCommanderApproverName, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                                <TextBlock Style="{StaticResource FieldLabelText}"><Run Text="Tên lãnh đạo duyệt" /><Run Text=" *" Foreground="#E11414" /></TextBlock>
+                                                <TextBox Text="{Binding DocumentLeaderApproverName, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
-                        </Expander>
-                        <TextBlock Text="Nội dung 2" Style="{StaticResource FieldLabelText}" />
-                        <TextBox Text="{Binding DocumentOptions.Items[1].Content, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <Expander Header="Căn cứ và cơ quan riêng cho nội dung 2" Margin="0,0,0,10">
+                        </Border>
+                        <Border Visibility="{Binding DocumentChoices[1].Selected, Converter={StaticResource BooleanToVisibilityConverter}}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
                             <StackPanel>
+                                <TextBlock Text="{Binding DocumentChoices[1].Label}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" />
+                                <TextBlock Text="Ngày đề đơn *" Style="{StaticResource FieldLabelText}" />
+                                <DatePicker SelectedDate="{Binding DocumentChoices[1].Fields.ComplaintDate, UpdateSourceTrigger=PropertyChanged}" Language="vi-VN" Margin="0,0,0,12" />
+                                <TextBlock Text="Kính gửi (nhấn Enter để thêm người nhận)" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.Recipient, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64" Height="Auto" VerticalContentAlignment="Top" />
+                                <TextBlock Text="Số trước /PC-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.OutgoingNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Ý kiến chỉ đạo" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.Direction, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64" Height="Auto" VerticalContentAlignment="Top" />
+                                <TextBlock Text="Cơ quan có thẩm quyền" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.Destination, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
                                 <TextBlock Text="Căn cứ pháp luật" Style="{StaticResource FieldLabelText}" />
-                                <TextBox Text="{Binding DocumentOptions.Items[1].Basis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
-                                <TextBlock Text="Cơ quan giải quyết" Style="{StaticResource FieldLabelText}" />
-                                <TextBox Text="{Binding DocumentOptions.Items[1].Agency, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.LegalBasis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Họ tên, cấp bậc Chánh Văn phòng" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.Signer, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Lưu tại" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[1].Fields.Archive, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
                             </StackPanel>
-                        </Expander>
-                    </StackPanel>
+                        </Border>
+                        <Border Visibility="{Binding DocumentChoices[2].Selected, Converter={StaticResource BooleanToVisibilityConverter}}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding DocumentChoices[2].Label}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" />
+                                <TextBlock Text="Ngày đề đơn *" Style="{StaticResource FieldLabelText}" />
+                                <DatePicker SelectedDate="{Binding DocumentChoices[2].Fields.ComplaintDate, UpdateSourceTrigger=PropertyChanged}" Language="vi-VN" Margin="0,0,0,12" />
+                                <TextBlock Text="Số trước /TB-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[2].Fields.NoticeNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Cơ quan có thẩm quyền" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[2].Fields.Destination, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Căn cứ pháp luật" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[2].Fields.LegalBasis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Họ tên, cấp bậc Chánh Văn phòng" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[2].Fields.Signer, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Lưu tại" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[2].Fields.Archive, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Visibility="{Binding DocumentChoices[3].Selected, Converter={StaticResource BooleanToVisibilityConverter}}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding DocumentChoices[3].Label}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" />
+                                <TextBlock Text="Ngày đề đơn *" Style="{StaticResource FieldLabelText}" />
+                                <DatePicker SelectedDate="{Binding DocumentChoices[3].Fields.ComplaintDate, UpdateSourceTrigger=PropertyChanged}" Language="vi-VN" Margin="0,0,0,12" />
+                                <TextBlock Text="Số trước /PHD-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[3].Fields.GuidanceNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Cơ quan có thẩm quyền" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[3].Fields.Destination, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Căn cứ pháp luật" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[3].Fields.LegalBasis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Họ tên, cấp bậc Chánh Văn phòng" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[3].Fields.Signer, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Lưu tại" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[3].Fields.Archive, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Visibility="{Binding DocumentChoices[4].Selected, Converter={StaticResource BooleanToVisibilityConverter}}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding DocumentChoices[4].Label}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" />
+                                <TextBlock Text="Ngày đề đơn *" Style="{StaticResource FieldLabelText}" />
+                                <DatePicker SelectedDate="{Binding DocumentChoices[4].Fields.ComplaintDate, UpdateSourceTrigger=PropertyChanged}" Language="vi-VN" Margin="0,0,0,12" />
+                                <TextBlock Text="Số trước /PHD-PC01-Đ4" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[4].Fields.GuidanceNumber, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Cơ quan có thẩm quyền" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[4].Fields.Destination, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Căn cứ pháp luật" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[4].Fields.LegalBasis, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Họ tên, cấp bậc Chánh Văn phòng" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[4].Fields.Signer, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Lưu tại" Style="{StaticResource FieldLabelText}" />
+                                <TextBox Text="{Binding DocumentChoices[4].Fields.Archive, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                <TextBlock Text="Mỗi nội dung có thể dùng căn cứ và cơ quan riêng. Để trống để dùng thông tin ở trên." Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                                <ItemsControl ItemsSource="{Binding GuidanceRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="12" Margin="0,10,0,0" CornerRadius="4">
+                                                <StackPanel>
+                                                    <TextBlock Text="Nội dung" Style="{StaticResource FieldLabelText}" />
+                                                    <TextBox Text="{Binding Content, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" Height="Auto" MinHeight="64" VerticalContentAlignment="Top" />
+                                                    <TextBlock Text="Căn cứ pháp luật riêng" Style="{StaticResource FieldLabelText}" Margin="0,8,0,0" />
+                                                    <TextBox Text="{Binding Basis, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <TextBlock Text="Cơ quan giải quyết riêng" Style="{StaticResource FieldLabelText}" Margin="0,8,0,0" />
+                                                    <TextBox Text="{Binding Agency, UpdateSourceTrigger=PropertyChanged}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Content="+ Thêm nội dung" Style="{StaticResource SecondaryButton}" Command="{Binding AddGuidanceRowCommand}" Margin="0,0,8,0" />
+                                    <Button Content="Xóa dòng cuối" Style="{StaticResource SecondaryButton}" Command="{Binding RemoveGuidanceRowCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                     </ScrollViewer>
                     <StackPanel Grid.Row="2" Margin="0,12,0,0">

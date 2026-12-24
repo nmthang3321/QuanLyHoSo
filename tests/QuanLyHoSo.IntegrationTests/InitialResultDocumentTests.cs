@@ -83,9 +83,9 @@ namespace QuanLyHoSo.IntegrationTests
                 }
                 if (attachment.FileName.Contains("M05"))
                 {
-                    Assert.DoesNotContain(details.Items[2].Content, text);
-                    Assert.Equal(2, xml.Descendants(w + "p").Count(p => p.Value.StartsWith("- Nội dung")));
-                    foreach (var item in details.Items.Take(2))
+                    Assert.Contains(details.Items[2].Content, text);
+                    Assert.Equal(3, xml.Descendants(w + "p").Count(p => p.Value.StartsWith("- Nội dung")));
+                    foreach (var item in details.Items)
                     {
                         Assert.Contains(item.Content, text);
                         Assert.Contains(item.Basis, text);
@@ -97,6 +97,43 @@ namespace QuanLyHoSo.IntegrationTests
         }
 
         [Fact]
+        public void IndependentForms_ShouldPreserveRecipientsNumbersAndSignatureSpacing()
+        {
+            using var db = new TestDatabase();
+            var details = Details();
+            details.Recipient = "Người A\nNgười B";
+            var files = InitialResultDocumentGenerator.Templates;
+            details.Forms = files.Skip(1).ToDictionary(file => file, file => new DocumentFormFields
+            {
+                ComplaintDate = DateTime.Today, Recipient = "Đơn vị A\r\nĐơn vị B",
+                Destination = "Thẩm quyền " + file.Substring(4, 3),
+                GuidanceNumber = "Số " + file.Substring(4, 3), Signer = "Người ký"
+            });
+            var payload = JsonSerializer.Deserialize<InitialResultDocumentDetails>(JsonSerializer.Serialize(details));
+            var generated = InitialResultDocumentGenerator.Generate(db.NewRecord(), "DOC", "20/08/2026", db.RootPath, documentDetails: payload);
+            XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            foreach (var file in generated)
+            {
+                using var zip = ZipFile.OpenRead(file.FilePath);
+                using var stream = zip.GetEntry("word/document.xml").Open();
+                var xml = XDocument.Load(stream);
+                var id = file.FileName.Substring(4, 3);
+                var greeting = xml.Descendants(w + "p").Single(p => p.Value.TrimStart().StartsWith("Kính gửi"));
+                if (id == "M01" || id == "M02")
+                {
+                    Assert.Contains(id == "M01" ? "Người B" : "Đơn vị B", greeting.Value);
+                    Assert.NotEmpty(greeting.Descendants(w + "br"));
+                }
+                else Assert.Contains("Ông/Bà", greeting.Value);
+                if (id != "M01") Assert.Contains("Thẩm quyền " + id, xml.Root.Value);
+                if (id == "M04" || id == "M05") Assert.Contains("Số " + id, xml.Root.Value);
+                var signer = id == "M01" ? details.CommanderApproverName : "Người ký";
+                Assert.Contains(xml.Descendants(w + "r"), r => r.Value == signer && r.Elements(w + "br").Count() == 4);
+            }
+        }
+
+        [Fact]
+        [Trait("Category", "Regression")]
         public void SharedFields_ShouldRoundTripAndFillBothFixedRows()
         {
             using var db = new TestDatabase();
@@ -156,10 +193,37 @@ namespace QuanLyHoSo.IntegrationTests
 
         [Fact]
         [Trait("Category", "Regression")]
+        public void Selection_ShouldGenerateOnlyRequestedMissingFormsWithoutProposalFields()
+        {
+            using var db = new TestDatabase();
+            var code = db.Service.SaveRecordForm(db.NewRecord());
+            var templates = InitialResultDocumentGenerator.Templates;
+            var details = new InitialResultDocumentDetails
+            {
+                ComplaintDate = DateTime.Today,
+                SelectedTemplates = Array.Empty<string>()
+            };
+            Assert.NotEmpty(details.GetValidationMessage());
+            details.SelectedTemplates = new[] { templates[0] };
+            Assert.NotEmpty(details.GetValidationMessage());
+            details.SelectedTemplates = new[] { templates[1], templates[4] };
+            db.Service.UpdateProcessingRecord(code, "Kết quả xử lý ban đầu", DateTime.Now,
+                "Integration Admin", "Nội dung", "", "", Array.Empty<AttachmentDraft>(), true, details);
+            var record = db.Service.GetRecordForm(code);
+            Assert.Equal(details.SelectedTemplates, record.Attachments.Select(a => a.FileName).OrderBy(n => n));
+            details.SelectedTemplates = new[] { templates[1], templates[2] };
+            var added = InitialResultDocumentGenerator.Generate(record, code, "20/08/2026", db.RootPath, documentDetails: details);
+            Assert.Equal(templates[2], Assert.Single(added).FileName);
+        }
+
+        [Fact]
+        [Trait("Category", "Regression")]
         public void TransferDetails_ShouldRoundTripThroughLanRequest()
         {
             var request = new UpdateProcessingRequest { GenerateInitialResultDocuments = true, DocumentDetails = Details() };
+            request.DocumentDetails.SelectedTemplates = new[] { InitialResultDocumentDetails.ProposalFile };
             var restored = JsonSerializer.Deserialize<UpdateProcessingRequest>(JsonSerializer.Serialize(request));
+            Assert.Equal(request.DocumentDetails.SelectedTemplates, restored.DocumentDetails.SelectedTemplates);
             Assert.Equal(request.DocumentDetails.TransferNumber, restored.DocumentDetails.TransferNumber);
             Assert.Equal(request.DocumentDetails.TransferDate, restored.DocumentDetails.TransferDate);
             Assert.Equal(request.DocumentDetails.ComplaintDate, restored.DocumentDetails.ComplaintDate);

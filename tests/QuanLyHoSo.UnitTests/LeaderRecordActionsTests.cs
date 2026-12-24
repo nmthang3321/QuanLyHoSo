@@ -47,7 +47,7 @@ namespace QuanLyHoSo.UnitTests
             Assert.True(row.CanClassify);
             Assert.Equal("HS-2026-000001", row.OriginalRecordCode);
             Assert.Contains("hồ sơ gốc", row.ProcessingActionToolTip);
-            Assert.Equal("Hồ sơ gửi lại", row.StatusDisplay);
+            Assert.Equal("Hồ sơ trùng", row.StatusDisplay);
         }
     }
 }
